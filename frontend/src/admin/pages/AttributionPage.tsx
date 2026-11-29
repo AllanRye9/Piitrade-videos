@@ -132,7 +132,7 @@ export default function AttributionPage() {
             <Stat label="Clicks" value={fmtNum(data.totals.clicks)} />
             <Stat label="Sales" value={fmtNum(data.totals.conversions)} sub={`Conversion rate ${rate}`} />
             <Stat label="Revenue" value={money(data.totals.revenue)} />
-            <Stat label="Creator commission" value={money(data.totals.credited)} sub="Excluding reversed" />
+            <Stat label="Points earned" value={data.totals.pointsCredited == null ? '—' : fmtNum(data.totals.pointsCredited)} sub={data.totals.pointsCredited == null ? 'Shown for all shops together' : 'By creators, excluding voided'} />
           </div>
 
           {data.totals.clicks === 0 && data.totals.saves === 0 ? (
@@ -165,7 +165,7 @@ export default function AttributionPage() {
                 <section>
                   <h2 className="text-white font-semibold mb-3">Top creators</h2>
                   <Table>
-                    <thead><tr><Th>Creator</Th><Th>Clicks</Th><Th>Sales</Th><Th>Earned</Th></tr></thead>
+                    <thead><tr><Th>Creator</Th><Th>Clicks</Th><Th>Sales</Th><Th>Earned (old cash)</Th></tr></thead>
                     <tbody>
                       {data.topCreators.map((c) => (
                         <tr key={c.handle}><Td className="text-white">@{c.handle}</Td><Td className="tabular-nums">{fmtNum(c.clicks)}</Td><Td className="tabular-nums">{fmtNum(c.conversions)}</Td><Td>{money(c.earned)}</Td></tr>

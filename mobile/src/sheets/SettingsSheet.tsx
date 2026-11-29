@@ -162,9 +162,13 @@ export default function SettingsSheet() {
 
         <View style={styles.group}>
           <SectionLabel>Creator</SectionLabel>
-          <Pressable style={styles.row} onPress={() => openSheet({ type: 'earnings' })}>
-            <Icon name="wallet-outline" />
-            <Text style={styles.rowText}>Earnings</Text>
+          <Pressable style={styles.row} onPress={() => openSheet({ type: 'points' })}>
+            <Icon name="ribbon-outline" />
+            <Text style={styles.rowText}>Points</Text>
+          </Pressable>
+          <Pressable style={styles.row} onPress={() => openSheet({ type: 'promotions' })}>
+            <Icon name="megaphone-outline" />
+            <Text style={styles.rowText}>Promote a product</Text>
           </Pressable>
         </View>
 

@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 
 // ---- in-memory stand-in for the parts of Prisma the attribution routes use
-const site = { id: 's1', slug: 'shop', name: 'Shop', baseUrl: 'https://shop.com', active: true, commissionPct: 10, postbackSecret: 'sec-123' };
-const db = { videos: [{ id: 'v1', uploaderSessionId: 'creator' }], products: [{ id: 'p1', videoId: 'v1', url: 'https://shop.com/p/1', siteId: 's1', site }], clicks: [], conversions: [], payouts: [] };
+const site = { id: 's1', slug: 'shop', name: 'Shop', baseUrl: 'https://shop.com', active: true, commissionPct: 10, unitsPerPoint: 0, postbackSecret: 'sec-123' };
+const db = { videos: [{ id: 'v1', uploaderSessionId: 'creator' }], products: [{ id: 'p1', videoId: 'v1', url: 'https://shop.com/p/1', siteId: 's1', site }], clicks: [], conversions: [], payouts: [], points: [], notes: [] };
 let seq = 0;
 const match = (row, where) => Object.entries(where).every(([k, v]) => (v && typeof v === 'object' && 'gte' in v ? row[k] >= v.gte : row[k] === v));
 const fake = {
@@ -26,6 +26,11 @@ const fake = {
     create: async ({ data }) => { const row = { id: `p${++seq}`, status: 'pending', createdAt: new Date(), ...data }; db.payouts.push(row); return row; },
     groupBy: async () => [], findMany: async () => [],
   },
+  pointEntry: {
+    create: async ({ data }) => { const row = { id: `pt${++seq}`, createdAt: new Date(), ...data }; db.points.push(row); return row; },
+  },
+  notification: { create: async ({ data }) => { db.notes.push(data); return data; } },
+  appSetting: { findUnique: async () => null },
   $transaction: async (fn) => fn(fake),
 };
 const dbPath = require.resolve('../dist/db');
@@ -103,16 +108,27 @@ test('GET /go redirects (302) to the product with attribution and logs an anonym
   assert.equal((await fetch(`${base}/go/v1?url=${encodeURIComponent('https://evil.com')}`, { redirect: 'manual' })).status, 400);
 });
 
-test('a signed conversion credits the creator the site’s commission', async () => {
+test('a signed conversion credits the creator points (1 per 10,000 by default), on hold', async () => {
   const { url } = await (await post('/api/attribution/click', { videoId: 'v1', productId: 'p1' }, { 'x-session-id': 'buyer-A' })).json();
   const r = await postback({ clickToken: tokenOf(url), orderId: 'ORD-1', amount: 50000, currency: 'ugx' });
   assert.equal(r.status, 201);
   const out = await r.json();
   assert.equal(out.credited, true);
-  const payout = db.payouts.find((p) => p.conversionId === out.conversionId);
-  assert.equal(payout.creatorSessionId, 'creator');
-  assert.equal(payout.amountMinor, BigInt(500000)); // 10% of 50,000.00 → 5,000.00 = 500,000 minor
-  assert.equal(payout.currency, 'UGX');
+  assert.equal(out.points, 5); // 50,000 ÷ 10,000
+  const entry = db.points.find((p) => p.conversionId === out.conversionId);
+  assert.equal(entry.sessionId, 'creator');
+  assert.equal(entry.kind, 'earn');
+  assert.equal(entry.points, 5);
+  assert.equal(entry.status, 'pending'); // default 7-day hold
+  assert.ok(entry.availableAt > new Date());
+  assert.equal(db.payouts.length, 0, 'no cash ledger entry is created any more');
+  assert.ok(db.notes.some((n) => n.recipientSessionId === 'creator' && n.type === 'points'));
+});
+
+test('even a small sale earns at least 1 point (points start at 1)', async () => {
+  const { url } = await (await post('/api/attribution/click', { videoId: 'v1', productId: 'p1' }, { 'x-session-id': 'buyer-small' })).json();
+  const r = await postback({ clickToken: tokenOf(url), orderId: 'ORD-SMALL', amount: 500, currency: 'UGX' });
+  assert.equal((await r.json()).points, 1);
 });
 
 test('replaying the same postback does not double-count', async () => {
@@ -124,7 +140,7 @@ test('replaying the same postback does not double-count', async () => {
   assert.equal(second.status, 200);
   assert.equal((await second.json()).duplicate, true);
   assert.equal(db.conversions.filter((c) => c.externalOrderId === 'ORD-REPLAY').length, 1);
-  assert.equal(db.payouts.filter((p) => p.conversionId === db.conversions.find((c) => c.externalOrderId === 'ORD-REPLAY').id).length, 1);
+  assert.equal(db.points.filter((p) => p.conversionId === db.conversions.find((c) => c.externalOrderId === 'ORD-REPLAY').id).length, 1);
 });
 
 test('bad signature, wrong secret, unknown site and stale timestamp are all 401', async () => {

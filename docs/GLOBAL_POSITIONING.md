@@ -33,7 +33,7 @@ The three features below close those gaps in this order: **#1 attribution, #2 em
 ### Behaviour
 - All outbound product links go through a redirect: `GET /go/:videoId/:productId`. It logs the click (video, creator, site, timestamp, hashed viewer/session) and 302s to the product URL with UTM params.
 - Sites report sales via a conversion postback: `POST /api/attribution/conversion` (signed with a per-site secret). It carries the click token, order value, currency and an external order id (idempotent).
-- Each site has a `commissionPct`, set in Admin → Sites. Each conversion creates a ledger entry owed to the video's creator.
+- Each site can set `unitsPerPoint` (order value per creator point; 0 = the global default), in Admin → Shops. Each conversion earns the video's creator points in the points ledger.
 - Shops get a dashboard (clicks, conversions, revenue, top creators and videos). Creators get an earnings view in the app and web profile.
 - Conversion rate becomes a ranking signal in `feedRank.ts` (small weight, with a cold-start prior), so videos that sell surface more.
 
@@ -42,7 +42,7 @@ The three features below close those gaps in this order: **#1 attribution, #2 em
 Click        id, videoId, siteId, creatorSessionId, token (unique), ipHash, createdAt
 Conversion   id, clickId, siteId, externalOrderId (unique per site), amount, currency, createdAt
 Payout entry id, conversionId, creatorSessionId, amount, currency, status (pending|approved|paid|reversed)
-Site         + commissionPct, + postbackSecret
+Site         + unitsPerPoint, + postbackSecret  (commissionPct is deprecated)
 ```
 
 ### Build notes

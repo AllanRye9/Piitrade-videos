@@ -20,7 +20,8 @@ export type SheetDescriptor =
   | { type: 'more'; video: Video; onDeleted?: () => void }
   | { type: 'find'; initialQuery?: string; videoId?: string; /** Where the viewer was in the video, ms — the screenshot is taken there. */ positionMs?: number }
   | { type: 'products'; video: Video }
-  | { type: 'earnings' }
+  | { type: 'points' }
+  | { type: 'promotions' }
   | { type: 'saved' };
 
 // ------------------------------------------------------------------ pages

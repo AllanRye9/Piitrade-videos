@@ -29,6 +29,35 @@ export interface SiteSettings {
   announcement: { enabled: boolean; text: string; link: string; level: 'info' | 'success' | 'warning'; version: string };
   /** Switches for parts of the product. */
   features: { signups: boolean; uploads: boolean; comments: boolean; partnerApplications: boolean };
+  /**
+   * Points programme. Creators earn points when a shop reports a sale that started on their video; points can pay for a
+   * product promotion once the balance reaches `redeemThreshold`.
+   */
+  rewards: {
+    enabled: boolean;
+    /** Order value (in the shop's own currency) that earns one point. A shop can override it (Admin → Shops). */
+    unitsPerPoint: number;
+    /** Every credited sale earns at least this many points ("starts from 1 point"). */
+    minPointsPerSale: number;
+    /** Most points one sale can earn; 0 = no cap. */
+    maxPointsPerSale: number;
+    /** Days earned points stay pending (so refunds can still cancel them) before they can be used. */
+    holdDays: number;
+    /** Balance a creator must have before points can be used to apply for a promotion. */
+    redeemThreshold: number;
+  };
+  /** Paid product promotion (applications, fees collected by MTN / Airtel mobile money, or points). */
+  promotions: {
+    enabled: boolean;
+    /** How long an approved application waits for its fee before it lapses. */
+    payWindowHours: number;
+    /** Allow paying with points (when off, only mobile money works). */
+    allowPoints: boolean;
+    mtn: boolean;
+    airtel: boolean;
+    /** Applications one person can have waiting for review or payment at once. */
+    maxOpenPerUser: number;
+  };
   /** Mobile app version policy: below `minVersion` the app asks for an update and cannot be used. */
   app: { minVersion: string; latestVersion: string; updateUrl: string; updateMessage: string };
 }
@@ -38,6 +67,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   maintenance: { enabled: false, message: 'We are making improvements and will be back shortly. You can keep watching, but uploads, likes and comments are paused.' },
   announcement: { enabled: false, text: '', link: '', level: 'info', version: '0' },
   features: { signups: true, uploads: true, comments: true, partnerApplications: true },
+  rewards: { enabled: true, unitsPerPoint: 10_000, minPointsPerSale: 1, maxPointsPerSale: 0, holdDays: 7, redeemThreshold: 100 },
+  promotions: { enabled: true, payWindowHours: 72, allowPoints: true, mtn: true, airtel: true, maxOpenPerUser: 5 },
   app: { minVersion: '', latestVersion: '', updateUrl: '', updateMessage: 'A new version of Piitrade Videos is required to continue.' },
 };
 
@@ -116,6 +147,28 @@ export function applySettingsPatch(base: SiteSettings, patch: unknown): SiteSett
     for (const k of ['signups', 'uploads', 'comments', 'partnerApplications'] as const) {
       if (k in f) out.features[k] = bool(f[k], `features.${k}`);
     }
+  }
+  const rw = patch.rewards;
+  if (rw !== undefined) {
+    if (!isObj(rw)) throw bad('rewards', 'must be an object');
+    if ('enabled' in rw) out.rewards.enabled = bool(rw.enabled, 'rewards.enabled');
+    if ('unitsPerPoint' in rw) out.rewards.unitsPerPoint = num(rw.unitsPerPoint, 'rewards.unitsPerPoint', 1, 100_000_000);
+    if ('minPointsPerSale' in rw) out.rewards.minPointsPerSale = Math.round(num(rw.minPointsPerSale, 'rewards.minPointsPerSale', 1, 1000));
+    if ('maxPointsPerSale' in rw) out.rewards.maxPointsPerSale = Math.round(num(rw.maxPointsPerSale, 'rewards.maxPointsPerSale', 0, 100_000));
+    if ('holdDays' in rw) out.rewards.holdDays = Math.round(num(rw.holdDays, 'rewards.holdDays', 0, 90));
+    if ('redeemThreshold' in rw) out.rewards.redeemThreshold = Math.round(num(rw.redeemThreshold, 'rewards.redeemThreshold', 0, 1_000_000));
+    if (out.rewards.maxPointsPerSale > 0 && out.rewards.maxPointsPerSale < out.rewards.minPointsPerSale) {
+      throw bad('rewards.maxPointsPerSale', 'cannot be lower than the minimum points per sale (use 0 for no cap)');
+    }
+  }
+  const pr = patch.promotions;
+  if (pr !== undefined) {
+    if (!isObj(pr)) throw bad('promotions', 'must be an object');
+    for (const k of ['enabled', 'allowPoints', 'mtn', 'airtel'] as const) {
+      if (k in pr) out.promotions[k] = bool(pr[k], `promotions.${k}`);
+    }
+    if ('payWindowHours' in pr) out.promotions.payWindowHours = Math.round(num(pr.payWindowHours, 'promotions.payWindowHours', 1, 720));
+    if ('maxOpenPerUser' in pr) out.promotions.maxOpenPerUser = Math.round(num(pr.maxOpenPerUser, 'promotions.maxOpenPerUser', 1, 50));
   }
   const p = patch.app;
   if (p !== undefined) {

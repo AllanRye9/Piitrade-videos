@@ -45,9 +45,9 @@ Every active shop with a listing API base is searched **in parallel** for each t
 
 Each listing must have a public page at a URL on the shop's registered website host (e.g. `https://shop.example.com/listings/<id>`). Links to hosts that aren't registered are rejected everywhere (pinning, redirect, embeds).
 
-## Reporting sales (optional, enables creator commission)
+## Reporting sales (optional, lets creators earn points)
 
-See [ATTRIBUTION.md](ATTRIBUTION.md): add the `pv_click` token to your order, and POST a signed conversion back.
+See [ATTRIBUTION.md](ATTRIBUTION.md): add the `pv_click` token to your order, POST a signed conversion back when the order is placed, and a signed reversal if it is refunded or cancelled.
 
 ## Validate from the command line
 

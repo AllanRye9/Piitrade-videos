@@ -157,6 +157,7 @@ export default function FindSheet({ initialQuery, videoId, positionMs }: { initi
             <Pressable onPress={() => open(item.listingUrl)} style={styles.card}>
               <Image source={{ uri: mediaUrl(item.image) }} style={styles.img} contentFit="cover" />
               <View style={{ flex: 1, gap: 2 }}>
+                {item.promoted ? <Text style={styles.promoted}>Promoted</Text> : null}
                 <Text style={styles.name} numberOfLines={2}>
                   {item.name}
                 </Text>
@@ -181,6 +182,7 @@ const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingHorizontal: space.lg, height: 44 },
   input: { flex: 1, color: colors.text, fontSize: 16, paddingVertical: 0 },
   note: { color: colors.textMuted, fontSize: 12, marginBottom: space.sm },
+  promoted: { color: colors.brandSoft, fontSize: 11, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
   empty: { color: colors.textFaint, textAlign: 'center', marginTop: 30 },
   card: { flexDirection: 'row', gap: space.md, alignItems: 'center', backgroundColor: colors.surfaceRaised, borderRadius: radius.md, padding: space.md },
   img: { width: 64, height: 64, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh },

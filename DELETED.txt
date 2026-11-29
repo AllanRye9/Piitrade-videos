@@ -1,0 +1,2 @@
+Removed in this change (delete from your copy):
+mobile/src/sheets/EarningsSheet.tsx  (replaced by PointsSheet.tsx and PromotionsSheet.tsx)

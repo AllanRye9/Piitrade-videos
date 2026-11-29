@@ -22,6 +22,10 @@ import savedItemsRouter from './routes/savedItems';
 import eventsRouter from './routes/events';
 import partnersRouter from './routes/partners';
 import configRouter from './routes/config';
+import pointsRouter from './routes/points';
+import promotionsRouter from './routes/promotions';
+import paymentsRouter from './routes/payments';
+import { startRewardJobs } from './lib/rewards/jobs';
 import { enforceSiteSettings } from './middleware/siteSettings';
 import { ensureDefaultSite } from './lib/shops/sites';
 import { UPLOAD_ROOT, VIDEOS_DIR, POSTERS_DIR, PRODUCTS_DIR, AVATARS_DIR } from './paths';
@@ -70,6 +74,9 @@ app.use('/api/attribution', attributionRouter);
 app.use('/api/saved-items', savedItemsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/partners', partnersRouter);
+app.use('/api/points', pointsRouter);
+app.use('/api/promotions', promotionsRouter);
+app.use('/api/payments', paymentsRouter);
 app.use(goRouter); // /go/:videoId/:productId
 app.use(publicRouter); // /embed, /v, /embed.js, /api/oembed, /api/embed/by-product
 
@@ -90,6 +97,7 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   res.status(500).json({ error: 'Internal server error' });
 });
 
+startRewardJobs();
 ensureDefaultSite().catch((err) => console.error('Could not ensure the default shop:', err));
 
 app.listen(PORT, () => {

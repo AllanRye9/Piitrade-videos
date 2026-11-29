@@ -63,6 +63,10 @@ router.get('/overview', requirePermission('attribution.view'), async (req: Authe
     if (cv.payout && cv.payout.status !== 'reversed') totals.credited[cv.currency] = (totals.credited[cv.currency] || 0) + fromMinor(cv.payout.amountMinor);
   }
 
+  // Points the shops' sales earned creators in this period (whole programme; the points ledger has no per-shop split).
+  const pointsAgg = siteId ? null : await prisma.pointEntry.aggregate({ where: { kind: 'earn', status: { not: 'void' }, createdAt: { gte: since } }, _sum: { points: true } });
+  (totals as any).pointsCredited = pointsAgg ? pointsAgg._sum.points ?? 0 : null;
+
   const topVideoIds = topN(videoStats, (v) => v.conversions * 1000 + v.clicks).map(([id]) => id);
   const topCreatorIds = topN(creatorStats, (v) => v.conversions * 1000 + v.clicks).map(([id]) => id);
   const [videos, profiles] = await Promise.all([

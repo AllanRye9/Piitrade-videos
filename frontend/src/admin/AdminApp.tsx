@@ -18,6 +18,9 @@ import ShopsPage from './pages/ShopsPage';
 import PartnerApplicationsPage from './pages/PartnerApplicationsPage';
 import AttributionPage from './pages/AttributionPage';
 import PayoutsPage from './pages/PayoutsPage';
+import PromotionsPage from './pages/PromotionsPage';
+import PaymentsPage from './pages/PaymentsPage';
+import PointsPage from './pages/PointsPage';
 import ActivityPage from './pages/ActivityPage';
 import SettingsPage from './pages/SettingsPage';
 import SystemPage from './pages/SystemPage';
@@ -57,6 +60,9 @@ export default function AdminApp() {
             <Route path="shops" element={<RequirePermission permission="sites.view"><ShopsPage /></RequirePermission>} />
             <Route path="applications" element={<RequirePermission permission="sites.view"><PartnerApplicationsPage /></RequirePermission>} />
             <Route path="attribution" element={<RequirePermission permission="attribution.view"><AttributionPage /></RequirePermission>} />
+            <Route path="promotions" element={<RequirePermission permission="promotions.view"><PromotionsPage /></RequirePermission>} />
+            <Route path="payments" element={<RequirePermission permission="payments.view"><PaymentsPage /></RequirePermission>} />
+            <Route path="points" element={<RequirePermission permission="points.view"><PointsPage /></RequirePermission>} />
             <Route path="payouts" element={<RequirePermission permission="payouts.view"><PayoutsPage /></RequirePermission>} />
             <Route path="settings" element={<RequirePermission permission="settings.view"><SettingsPage /></RequirePermission>} />
             <Route path="system" element={<RequirePermission primaryOnly><SystemPage /></RequirePermission>} />

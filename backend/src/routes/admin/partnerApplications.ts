@@ -54,10 +54,11 @@ router.post('/:id/recheck', requirePermission('sites.view'), async (req: AuthedR
   res.json(check);
 });
 
-// POST /api/admin/partner-applications/:id/approve  { commissionPct? } — registers the shop as a partner.
+// POST /api/admin/partner-applications/:id/approve  { unitsPerPoint? } — registers the shop as a partner.
+// unitsPerPoint = order value (in the shop's currency) that earns a creator one point; 0 / omitted = the global default.
 router.post('/:id/approve', requirePermission('sites.create'), async (req: AuthedRequest, res: Response) => {
-  const pct = req.body?.commissionPct === undefined ? 5 : Number(req.body.commissionPct);
-  if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new HttpError(400, 'Commission must be between 0 and 100');
+  const unitsPerPoint = req.body?.unitsPerPoint === undefined || req.body.unitsPerPoint === '' ? 0 : Number(req.body.unitsPerPoint);
+  if (!Number.isFinite(unitsPerPoint) || unitsPerPoint < 0 || unitsPerPoint > 100_000_000) throw new HttpError(400, 'Order value per point must be 0 (use the default) or a positive number');
 
   const app = await prisma.partnerApplication.findUnique({ where: { id: req.params.id } });
   if (!app) throw new HttpError(404, 'Application not found');
@@ -77,7 +78,7 @@ router.post('/:id/approve', requirePermission('sites.create'), async (req: Authe
         apiType: 'piitrade',
         country: app.country,
         currency: app.currency,
-        commissionPct: pct,
+        unitsPerPoint,
         postbackSecret: newPostbackSecret(),
         active: true,
       },

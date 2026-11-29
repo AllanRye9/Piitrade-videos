@@ -30,7 +30,8 @@ router.get('/spec', (_req: Request, res: Response) => {
     listingEndpoint: 'GET {apiBase}/api/listings?q=<text>&sort=relevance&limit=<n>&country=<ISO-3166 alpha-2>',
     requiredFields: ['listings[].id', 'listings[].title', 'listings[].price'],
     recommendedFields: ['listings[].productImages[0].cdnUrl | listings[].images[0]', 'listings[].url (on your registered host)'],
-    conversionPostback: 'POST /api/attribution/conversion (HMAC-SHA256 over "<timestamp>.<rawBody>" with your postback secret) — optional, enables creator commission',
+    conversionPostback: 'POST /api/attribution/conversion { clickToken, orderId, amount, currency, orderedAt? } (HMAC-SHA256 over "<timestamp>.<rawBody>" with your postback secret) — optional, lets creators earn points',
+    refundPostback: 'POST /api/attribution/reversal { orderId, reason? } with the same signature — send it when an order is refunded or cancelled so the points can be taken back',
     docs: '/docs/PARTNERS.md',
   });
 });
@@ -71,7 +72,7 @@ router.get('/applications/:id', partnerStatusLimiter, async (req: Request, res: 
 
   const out: Record<string, unknown> = { application: publicView(app) };
   if (app.status === 'approved' && app.site) {
-    out.partner = { slug: app.site.slug, name: app.site.name, commissionPct: app.site.commissionPct };
+    out.partner = { slug: app.site.slug, name: app.site.name };
     if (!app.credentialsClaimedAt) {
       // Claim atomically so two simultaneous requests can't both receive the secret.
       const claimed = await prisma.partnerApplication.updateMany({ where: { id: app.id, credentialsClaimedAt: null }, data: { credentialsClaimedAt: new Date() } });

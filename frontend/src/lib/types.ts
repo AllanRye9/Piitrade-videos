@@ -176,7 +176,8 @@ export interface FrameSearchResponse extends MarketplaceSearchResponse {
 
 export interface AppNotification {
   id: string;
-  type: 'follow' | 'comment';
+  /** promotion / points are messages from Piitrade itself (no person behind them); commentText holds the message. */
+  type: 'follow' | 'comment' | 'promotion' | 'points';
   read: boolean;
   createdAt: string;
   commentText: string | null;

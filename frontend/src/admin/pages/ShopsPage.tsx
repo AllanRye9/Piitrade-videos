@@ -12,7 +12,7 @@ function SiteForm({ initial, onClose, onSaved, onCreated }: { initial?: SiteReco
   const [apiBase, setApiBase] = useState(initial?.apiBase ?? '');
   const [country, setCountry] = useState(initial?.country ?? '');
   const [currency, setCurrency] = useState(initial?.currency ?? '');
-  const [commissionPct, setCommissionPct] = useState(String(initial?.commissionPct ?? 5));
+  const [unitsPerPoint, setUnitsPerPoint] = useState(String(initial?.unitsPerPoint ?? 0));
   const [active, setActive] = useState(initial?.active ?? true);
   const [embedOrigins, setEmbedOrigins] = useState(initial?.embedOrigins ?? '');
 
@@ -22,7 +22,7 @@ function SiteForm({ initial, onClose, onSaved, onCreated }: { initial?: SiteReco
       size="lg"
       onClose={onClose}
       onSubmit={async () => {
-        const data = { name, baseUrl, apiBase, country, currency, commissionPct: Number(commissionPct), embedOrigins, active };
+        const data = { name, baseUrl, apiBase, country, currency, unitsPerPoint: Number(unitsPerPoint) || 0, embedOrigins, active };
         if (initial) {
           await adminApi.updateSite(initial.id, data);
           toast('Shop updated');
@@ -52,8 +52,8 @@ function SiteForm({ initial, onClose, onSaved, onCreated }: { initial?: SiteReco
         <Field label="Currency" hint="ISO, e.g. UGX">
           <input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} className={inputCls} />
         </Field>
-        <Field label="Commission %" hint="Of order value, owed to the creator">
-          <input required type="number" min={0} max={100} step="0.1" value={commissionPct} onChange={(e) => setCommissionPct(e.target.value)} className={inputCls} />
+        <Field label="Order value per point" hint="Creators earn 1 point per this much order value (in this shop’s currency). 0 = the default in Points → Settings.">
+          <input required type="number" min={0} step="any" value={unitsPerPoint} onChange={(e) => setUnitsPerPoint(e.target.value)} className={inputCls} />
         </Field>
       </div>
       <Field label="Allowed embed sites" hint="Optional. One per line, e.g. https://blog.example.com or https://*.example.com. Leave empty to let videos carrying this shop’s products be embedded anywhere. The shop’s own website is always allowed.">
@@ -155,7 +155,7 @@ export default function ShopsPage() {
             <tr>
               <Th>Shop</Th>
               <Th>Currency</Th>
-              <Th>Commission</Th>
+              <Th>Per point</Th>
               <Th>Clicks</Th>
               <Th>Sales</Th>
               <Th>Secret</Th>
@@ -171,7 +171,7 @@ export default function ShopsPage() {
                   <p className="text-white/40 text-xs truncate max-w-[220px]">{s.baseUrl}</p>
                 </Td>
                 <Td>{s.currency || '—'}{s.country ? ` · ${s.country}` : ''}</Td>
-                <Td className="tabular-nums">{s.commissionPct}%</Td>
+                <Td className="tabular-nums">{s.unitsPerPoint > 0 ? `${s.currency} ${s.unitsPerPoint.toLocaleString()}` : <span className="text-white/40">default</span>}</Td>
                 <Td className="tabular-nums">{s.clicks ?? 0}</Td>
                 <Td className="tabular-nums">{s.conversions ?? 0}</Td>
                 <Td><code className="text-white/50 text-xs">{s.secretHint}</code></Td>

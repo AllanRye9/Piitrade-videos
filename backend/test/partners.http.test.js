@@ -141,11 +141,11 @@ test('approval registers the shop; the postback secret is collectable exactly on
   assert.equal(list.applications.length, 1);
   assert.equal(list.applications[0].verification.ok, true);
 
-  const approved = await post(`/api/admin/partner-applications/${application.id}/approve`, { commissionPct: 7.5 });
+  const approved = await post(`/api/admin/partner-applications/${application.id}/approve`, { unitsPerPoint: 7500 });
   assert.equal(approved.status, 200);
   assert.equal(db.sites.length, 1);
   const site = db.sites[0];
-  assert.deepEqual([site.slug, site.baseUrl, site.apiBase, site.commissionPct, site.active, site.country, site.currency], ['acme-shop', 'https://www.good.example.com', 'https://api.good.example.com', 7.5, true, 'UG', 'UGX']);
+  assert.deepEqual([site.slug, site.baseUrl, site.apiBase, site.unitsPerPoint, site.active, site.country, site.currency], ['acme-shop', 'https://www.good.example.com', 'https://api.good.example.com', 7500, true, 'UG', 'UGX']);
   assert.ok(site.postbackSecret.length >= 32);
 
   const first = await (await status(application.id, statusToken)).json();
@@ -173,9 +173,9 @@ test('rejection records the reason, the applicant sees it, and gets no credentia
   assert.equal((await post('/api/partners/apply', form())).status, 201);
 });
 
-test('commission outside 0–100 is refused and leaves the application pending', async () => {
+test('a negative points rate is refused and leaves the application pending', async () => {
   const { application } = await (await post('/api/partners/apply', form())).json();
-  assert.equal((await post(`/api/admin/partner-applications/${application.id}/approve`, { commissionPct: 150 })).status, 400);
+  assert.equal((await post(`/api/admin/partner-applications/${application.id}/approve`, { unitsPerPoint: -5 })).status, 400);
   assert.equal(db.apps[0].status, 'pending');
 });
 

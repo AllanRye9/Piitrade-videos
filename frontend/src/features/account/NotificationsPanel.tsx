@@ -4,7 +4,7 @@ import type { AppNotification } from '../../lib/types';
 import { api } from '../../lib/api';
 import { mediaUrl } from '../../lib/config';
 import Avatar from '../../components/Avatar';
-import { X, UserPlus, MessageCircle } from 'lucide-react';
+import { X, UserPlus, MessageCircle, Award, Megaphone } from 'lucide-react';
 
 interface Props {
   onClose: () => void;
@@ -25,6 +25,20 @@ function timeAgo(iso: string): string {
 }
 
 function NotificationRow({ n }: { n: AppNotification }) {
+  if (n.type === 'promotion' || n.type === 'points') {
+    // Piitrade's own message (promotion updates, points earned). Points and promotions are managed in the mobile app, so there is nowhere to link to.
+    return (
+      <div className={`flex items-center gap-3 px-4 py-3 ${!n.read ? 'bg-white/[0.03]' : ''}`}>
+        <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-white/70">
+          {n.type === 'points' ? <Award size={18} /> : <Megaphone size={18} />}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-white text-sm">{n.commentText}</p>
+          <p className="text-white/40 text-xs mt-0.5">{timeAgo(n.createdAt)}</p>
+        </div>
+      </div>
+    );
+  }
   const actorName = n.actor.displayName || (n.actor.handle ? `@${n.actor.handle}` : 'Someone');
   const target = n.type === 'follow' ? (n.actor.handle ? `/u/${n.actor.handle}` : '/discover') : n.video ? `/v/${n.video.id}` : '/discover';
 

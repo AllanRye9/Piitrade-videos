@@ -46,11 +46,10 @@ export async function ensureDefaultSite(): Promise<void> {
       apiType: 'piitrade',
       country: process.env.MARKETPLACE_COUNTRY || '',
       currency: process.env.MARKETPLACE_DEFAULT_CURRENCY || 'UGX',
-      commissionPct: Number(process.env.DEFAULT_COMMISSION_PCT) || 0,
       postbackSecret: newPostbackSecret(),
     },
   });
-  console.log('Registered the default shop "Piitrade" (set its commission and postback secret in Admin → Shops).');
+  console.log('Registered the default shop "Piitrade" (set its points rate and postback secret in Admin → Shops).');
 }
 
 export interface ListingApiCheck {

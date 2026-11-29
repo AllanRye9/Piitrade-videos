@@ -156,7 +156,10 @@ export interface SiteRecord {
   apiType: string;
   country: string;
   currency: string;
+  /** Deprecated cash commission (kept in the database for rollback; no longer used). */
   commissionPct: number;
+  /** Order value (in the shop's currency) that earns one point; 0 = use the global default (Points → Settings). */
+  unitsPerPoint: number;
   active: boolean;
   /** Sites allowed to embed videos carrying this shop's products, one origin per line; empty = anywhere. */
   embedOrigins: string;
@@ -203,6 +206,8 @@ export interface SiteSettings {
   maintenance: { enabled: boolean; message: string };
   announcement: { enabled: boolean; text: string; link: string; level: 'info' | 'success' | 'warning'; version: string };
   features: { signups: boolean; uploads: boolean; comments: boolean; partnerApplications: boolean };
+  rewards: { enabled: boolean; unitsPerPoint: number; minPointsPerSale: number; maxPointsPerSale: number; holdDays: number; redeemThreshold: number };
+  promotions: { enabled: boolean; payWindowHours: number; allowPoints: boolean; mtn: boolean; airtel: boolean; maxOpenPerUser: number };
   app: { minVersion: string; latestVersion: string; updateUrl: string; updateMessage: string };
 }
 export interface SettingsRecord {
@@ -239,7 +244,7 @@ export interface SystemInfo {
 
 export interface AttributionOverview {
   days: number;
-  totals: { saves: number; clicks: number; conversions: number; revenue: Record<string, number>; credited: Record<string, number> };
+  totals: { saves: number; clicks: number; conversions: number; revenue: Record<string, number>; credited: Record<string, number>; pointsCredited: number | null };
   sites: Array<{ site: string; saves: number; clicks: number; conversions: number; revenue: Record<string, number> }>;
   topVideos: Array<{ videoId: string; title: string; clicks: number; conversions: number }>;
   topCreators: Array<{ handle: string; clicks: number; conversions: number; earned: Record<string, number> }>;
@@ -335,6 +340,111 @@ const del = <T = void,>(path: string, query?: Query) => req<T>('DELETE', path, u
 type List = { q?: string; page?: number; limit?: number };
 
 // ---------- API ----------
+// ---------- points, promotions, mobile-money payments ----------
+export type PromotionStatus = 'pending_review' | 'approved' | 'rejected' | 'active' | 'suspended' | 'completed' | 'cancelled' | 'lapsed';
+export type PaymentStatus = 'initiated' | 'pending' | 'successful' | 'failed' | 'expired' | 'cancelled';
+
+export interface PromotionPackage {
+  id: string;
+  name: string;
+  description: string;
+  durationDays: number;
+  feeUgx: number;
+  pointsCost: number;
+  active: boolean;
+  sortOrder: number;
+  applications?: number;
+}
+
+export interface PromotionApplicationRecord {
+  id: string;
+  ref: string;
+  status: PromotionStatus;
+  title: string;
+  description: string;
+  productUrl: string;
+  shop: { name: string; slug: string } | null;
+  package: PromotionPackage | null;
+  feeUgx: number;
+  pointsCost: number;
+  payBy: string | null;
+  paidWith: 'momo' | 'points' | 'free' | 'manual' | null;
+  paidAt: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  reviewNote: string;
+  clicks: number;
+  createdAt: string;
+  updatedAt: string;
+  applicant?: { handle: string | null; displayName?: string | null };
+}
+
+export interface PromotionEventRecord {
+  id: string;
+  type: string;
+  label: string;
+  actor: string;
+  detail: string;
+  internal: boolean;
+  createdAt: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  ref: string;
+  applicationId: string;
+  provider: string;
+  /** Full number only for admins who can manage payments; masked otherwise. */
+  phone: string;
+  amountUgx: number;
+  currency: string;
+  status: PaymentStatus;
+  providerRef: string | null;
+  failureReason: string;
+  manual: boolean;
+  followUp: string;
+  followUpResolvedAt: string | null;
+  expiresAt: string;
+  lastCheckedAt: string | null;
+  settledAt: string | null;
+  createdAt: string;
+  application?: { id: string; ref: string; title: string; status: PromotionStatus } | null;
+  payer?: { handle: string | null };
+}
+
+export interface PaymentSummary {
+  collected: { today: { amountUgx: number; count: number }; last7Days: { amountUgx: number; count: number }; last30Days: { amountUgx: number; count: number } };
+  successRate30d: number | null;
+  byProvider: Array<{ provider: string; amountUgx: number; count: number }>;
+  byStatus30d: Record<string, number>;
+  waiting: number;
+  needsFollowUp: number;
+}
+
+export interface PointsSummary { outstanding: number; pending: number; issued: number; spent: number; earnedLast30Days: number; holders: number }
+export interface PointHolder { sessionId: string; handle: string | null; available: number; pending: number }
+export interface PointLedgerEntry {
+  id: string;
+  kind: 'earn' | 'spend' | 'refund' | 'reversal' | 'adjust';
+  points: number;
+  status: 'pending' | 'available' | 'posted' | 'void';
+  availableAt: string | null;
+  note: string;
+  applicationId: string | null;
+  createdAt: string;
+  creator: string | null;
+  adminEmail: string | null;
+}
+
+export interface PaymentSetup {
+  mtn: { configured: boolean };
+  airtel: { configured: boolean };
+  mock: boolean;
+  offered: string[];
+  publicApiUrl: string | null;
+  airtelCallbackUrl: string | null;
+}
+
 export const adminApi = {
   // auth
   setupStatus: () => get<{ needsSetup: boolean; requiresSetupCode: boolean }>('/api/auth/setup-status'),
@@ -348,6 +458,54 @@ export const adminApi = {
   // dashboard
   stats: () => get<DashboardStats>('/api/admin/stats'),
   analytics: (days: number) => get<AnalyticsData>('/api/admin/analytics', { days }),
+
+  // ---- promotions
+  listPromotions: (q: { status?: string; q?: string; page?: number; limit?: number }) =>
+    get<{ applications: PromotionApplicationRecord[]; counts: Record<string, number>; page: number; limit: number; total: number; pages: number }>('/api/admin/promotions', q),
+  getPromotion: (id: string) => get<{ application: PromotionApplicationRecord; events: PromotionEventRecord[]; payments: PaymentRecord[] }>(`/api/admin/promotions/${id}`),
+  approvePromotion: (id: string, body: { feeUgx?: number; pointsCost?: number; note?: string }) => post(`/api/admin/promotions/${id}/approve`, body),
+  rejectPromotion: (id: string, reason: string) => post(`/api/admin/promotions/${id}/reject`, { reason }),
+  suspendPromotion: (id: string, reason: string) => post(`/api/admin/promotions/${id}/suspend`, { reason }),
+  resumePromotion: (id: string) => post(`/api/admin/promotions/${id}/resume`),
+  extendPromotion: (id: string, days: number, note?: string) => post(`/api/admin/promotions/${id}/extend`, { days, note }),
+  cancelPromotion: (id: string, body: { note: string; refund: boolean }) => post(`/api/admin/promotions/${id}/cancel`, body),
+  notePromotion: (id: string, text: string, visibleToApplicant: boolean) => post(`/api/admin/promotions/${id}/note`, { text, visibleToApplicant }),
+  listPromotionPackages: () => get<{ packages: PromotionPackage[] }>('/api/admin/promotions/packages'),
+  createPromotionPackage: (body: Partial<PromotionPackage>) => post<{ package: PromotionPackage }>('/api/admin/promotions/packages', body),
+  updatePromotionPackage: (id: string, body: Partial<PromotionPackage>) => patch<{ package: PromotionPackage }>(`/api/admin/promotions/packages/${id}`, body),
+  deletePromotionPackage: (id: string) => del(`/api/admin/promotions/packages/${id}`),
+
+  // ---- mobile-money payments
+  paymentSummary: () => get<PaymentSummary>('/api/admin/payments/summary'),
+  paymentSetup: () => get<PaymentSetup>('/api/admin/payments/setup'),
+  listPayments: (q: { status?: string; provider?: string; q?: string; from?: string; to?: string; followUp?: boolean; page?: number; limit?: number }) =>
+    get<{ payments: PaymentRecord[]; page: number; limit: number; total: number; pages: number }>('/api/admin/payments', { ...q, followUp: q.followUp ? '1' : undefined }),
+  getPayment: (id: string) => get<{ payment: PaymentRecord; events: Array<{ id: string; type: string; actor: string; detail: string; createdAt: string }> }>(`/api/admin/payments/${id}`),
+  recheckPayment: (id: string) => post<{ status: PaymentStatus }>(`/api/admin/payments/${id}/recheck`),
+  markPaymentReceived: (id: string, body: { providerRef?: string; note: string }) => post(`/api/admin/payments/${id}/mark-received`, body),
+  cancelPayment: (id: string, note?: string) => post(`/api/admin/payments/${id}/cancel`, { note }),
+  resolvePaymentFollowUp: (id: string, note?: string) => post(`/api/admin/payments/${id}/resolve`, { note }),
+  /** CSV needs the auth header, so it is fetched and handed to the browser as a file instead of being a plain link. */
+  exportPayments: async (q: { status?: string; provider?: string; q?: string; from?: string; to?: string; followUp?: boolean }) => {
+    const token = getAdminToken();
+    const res = await fetch(`${API_BASE}/api/admin/payments/export.csv${qs({ ...q, followUp: q.followUp ? '1' : undefined })}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({ error: res.statusText }))).error || `Export failed (${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `piitrade-payments-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  // ---- points
+  pointsSummary: () => get<PointsSummary>('/api/admin/points/summary'),
+  pointHolders: (q?: string) => get<{ holders: PointHolder[] }>('/api/admin/points/holders', { q }),
+  pointLedger: (q: { kind?: string; status?: string; q?: string; page?: number; limit?: number }) =>
+    get<{ entries: PointLedgerEntry[]; page: number; limit: number; total: number; pages: number }>('/api/admin/points/ledger', q),
+  adjustPoints: (body: { handle: string; points: number; note: string }) => post('/api/admin/points/adjust', body),
+  releasePoints: (entryId: string) => post(`/api/admin/points/entries/${entryId}/release`),
+  reversePoints: (entryId: string, note: string) => post(`/api/admin/points/entries/${entryId}/reverse`, { note }),
   getSettings: () => get<SettingsRecord>('/api/admin/settings'),
   saveSettings: (patch: Partial<{ [K in keyof SiteSettings]: Partial<SiteSettings[K]> }>) => put<SettingsRecord & { changed: string[] }>('/api/admin/settings', patch),
   systemInfo: () => get<SystemInfo>('/api/admin/system'),
@@ -429,8 +587,8 @@ export const adminApi = {
   deleteSite: (id: string) => del(`/api/admin/sites/${id}`),
   listPartnerApplications: (status?: string) => get<{ applications: PartnerApplicationRecord[] }>('/api/admin/partner-applications', { status }),
   recheckPartnerApplication: (id: string) => post<SiteTestResult>(`/api/admin/partner-applications/${id}/recheck`),
-  approvePartnerApplication: (id: string, commissionPct: number, reviewNote?: string) =>
-    post<{ siteId: string }>(`/api/admin/partner-applications/${id}/approve`, { commissionPct, reviewNote }),
+  approvePartnerApplication: (id: string, unitsPerPoint: number, reviewNote?: string) =>
+    post<{ siteId: string }>(`/api/admin/partner-applications/${id}/approve`, { unitsPerPoint, reviewNote }),
   rejectPartnerApplication: (id: string, reviewNote?: string) => post<{ ok: boolean }>(`/api/admin/partner-applications/${id}/reject`, { reviewNote }),
   attributionOverview: (q: { days?: number; siteId?: string }) => get<AttributionOverview>('/api/admin/attribution/overview', q),
   guardrail: (days: number) => get<GuardrailReport>('/api/admin/attribution/guardrail', { days }),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Banknote, BarChart3, Handshake, Flag, Film, LayoutDashboard, LogOut, Server, Settings2, MapPin, Menu, MessageSquare, ScrollText, ShieldCheck, ShoppingBag, Store, UserCircle, Users, X } from 'lucide-react';
+import { Banknote, BarChart3, Coins, CreditCard, Megaphone, Handshake, Flag, Film, LayoutDashboard, LogOut, Server, Settings2, MapPin, Menu, MessageSquare, ScrollText, ShieldCheck, ShoppingBag, Store, UserCircle, Users, X } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { ADMIN_BASE } from './paths';
 import { Badge, PageErrorBoundary, cx } from './ui';
@@ -33,7 +33,10 @@ const NAV: Array<{ heading?: string; items: NavItem[] }> = [
       { to: 'shops', label: 'Shops', icon: Store, permission: 'sites.view' },
       { to: 'applications', label: 'Partner applications', icon: Handshake, permission: 'sites.view' },
       { to: 'attribution', label: 'Attribution', icon: BarChart3, permission: 'attribution.view' },
-      { to: 'payouts', label: 'Payouts', icon: Banknote, permission: 'payouts.view' },
+      { to: 'promotions', label: 'Promotions', icon: Megaphone, permission: 'promotions.view' },
+      { to: 'payments', label: 'Payments', icon: CreditCard, permission: 'payments.view' },
+      { to: 'points', label: 'Points', icon: Coins, permission: 'points.view' },
+      { to: 'payouts', label: 'Old cash payouts', icon: Banknote, permission: 'payouts.view' },
     ],
   },
   {

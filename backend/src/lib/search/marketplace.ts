@@ -251,6 +251,8 @@ export interface MarketplaceSearchResultDto {
   shop?: { id: string; name: string };
   /** Only set by the local perceptual-hash fallback, where it is a real similarity score. */
   match?: number;
+  /** A paid promotion is live for this product; promoted results are listed first. */
+  promoted?: boolean;
 }
 
 /** Shared shape mapper used by every route that turns a MarketplaceProduct

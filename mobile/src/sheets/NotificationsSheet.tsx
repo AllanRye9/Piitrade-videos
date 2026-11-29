@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import { api } from '../api';
 import type { AppNotification } from '../types';
 import Sheet from '../components/Sheet';
-import { Avatar } from '../components/ui';
+import { Avatar, Icon } from '../components/ui';
 import { useApp } from '../state/AppContext';
 import { colors, space } from '../theme';
 
@@ -16,7 +16,7 @@ function ago(iso: string): string {
 }
 
 export default function NotificationsSheet() {
-  const { closeSheet, setUnreadCount, pushPage } = useApp();
+  const { closeSheet, openSheet, setUnreadCount, pushPage } = useApp();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +44,19 @@ export default function NotificationsSheet() {
           ListEmptyComponent={<Text style={styles.empty}>Nothing yet. Follows and comments will show up here.</Text>}
           renderItem={({ item }) => {
             const who = item.actor.displayName || (item.actor.handle ? `@${item.actor.handle}` : 'Someone');
+            if (item.type === 'promotion' || item.type === 'points') {
+              // A message from Piitrade itself (promotion updates, points earned): there is no person behind it.
+              return (
+                <Pressable
+                  style={[styles.row, !item.read && styles.unread]}
+                  onPress={() => { closeSheet(); openSheet({ type: item.type === 'points' ? 'points' : 'promotions' }); }}
+                >
+                  <View style={styles.systemIcon}><Icon name={item.type === 'points' ? 'ribbon-outline' : 'megaphone-outline'} size={20} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.text}>{item.commentText}</Text></View>
+                  <Text style={styles.time}>{ago(item.createdAt)}</Text>
+                </Pressable>
+              );
+            }
             return (
               <Pressable
                 style={[styles.row, !item.read && styles.unread]}
@@ -82,5 +95,6 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '800' },
   sub: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
   time: { color: colors.textFaint, fontSize: 12 },
+  systemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
   empty: { color: colors.textFaint, textAlign: 'center', marginTop: 40, paddingHorizontal: space.xl },
 });

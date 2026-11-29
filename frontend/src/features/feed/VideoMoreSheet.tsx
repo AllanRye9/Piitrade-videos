@@ -98,7 +98,7 @@ export default function VideoMoreSheet({ favorited, reported, reportBusy, onFavo
                 <Tag size={20} className="text-white/60" />
                 <span>
                   <span className="block text-white text-sm">Pin products to this video</span>
-                  <span className="block text-white/40 text-xs">Show shop tags at the right moments and earn commission on sales.</span>
+                  <span className="block text-white/40 text-xs">Show shop tags at the right moments and earn points on sales.</span>
                 </span>
               </button>
             )}

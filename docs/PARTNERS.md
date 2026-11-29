@@ -5,7 +5,7 @@ Piitrade Videos promotes the shops and apps that connect to it. Once you are a p
 * your products appear in **video search** and in **"Find in shops"** results next to Piitrade's,
 * creators can **pin your products** inside their videos and viewers can save them,
 * every tap goes through the attribution redirect, so you see which videos send you traffic,
-* if you report sales, the creator whose video sent the buyer earns your commission.
+* if you report sales, the creator whose video sent the buyer earns points (see [POINTS_AND_PROMOTIONS.md](POINTS_AND_PROMOTIONS.md)); report refunds too, so points for refunded orders can be taken back.
 
 ## 1. Expose the listing API
 `GET {apiBase}/api/listings?q=<text>&sort=relevance&limit=<n>&country=<ISO>` → `{ "listings": [ { "id", "title", "price", … } ] }`.
@@ -42,6 +42,6 @@ See [ATTRIBUTION.md](ATTRIBUTION.md).
 
 ## For admins
 **Admin → Partner applications** lists applications with the result of the check made at submission and a **Re-check now**
-button. *Approve & connect* creates the shop (active, with the commission you choose, default 5%) and caches are refreshed
+button. *Approve & connect* creates the shop (active; you can set how much order value earns a creator one point, or leave it on the default) and caches are refreshed
 at once; *Reject* records a note the applicant can see. An application can be reviewed once (concurrent approvals are safe).
 Permissions reuse `sites.view` / `sites.create` / `sites.edit`.

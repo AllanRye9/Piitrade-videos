@@ -71,9 +71,83 @@ export interface SiteInfo {
   currency: string;
 }
 
-export interface Earnings {
-  balances: Array<{ currency: string; pending: number; approved: number; paid: number }>;
-  entries: Array<{ id: string; amount: number; currency: string; status: 'pending' | 'approved' | 'paid' | 'reversed'; createdAt: string; videoId: string | null; videoTitle: string | null }>;
+/** One line of a creator's points history. */
+export interface PointEntry {
+  id: string;
+  kind: 'earn' | 'spend' | 'refund' | 'reversal' | 'adjust';
+  points: number;
+  /** pending = on hold, available = usable, posted = a used/returned/adjusted line, void = cancelled before it became usable. */
+  status: 'pending' | 'available' | 'posted' | 'void';
+  availableAt: string | null;
+  note: string;
+  applicationId: string | null;
+  createdAt: string;
+}
+
+export interface PointsSummary {
+  enabled: boolean;
+  balance: { available: number; pending: number; lifetimeEarned: number; lifetimeSpent: number };
+  rules: { redeemThreshold: number; holdDays: number; minPointsPerSale: number; unitsPerPoint: number };
+  canRedeem: boolean;
+  entries: PointEntry[];
+  nextCursor: string | null;
+}
+
+export type PromotionStatus = 'pending_review' | 'approved' | 'rejected' | 'active' | 'suspended' | 'completed' | 'cancelled' | 'lapsed';
+export type PaymentStatus = 'initiated' | 'pending' | 'successful' | 'failed' | 'expired' | 'cancelled';
+export type MomoNetwork = 'mtn' | 'airtel';
+
+export interface PromotionPackage { id: string; name: string; description: string; durationDays: number; feeUgx: number; pointsCost: number }
+
+export interface PromotionConfig {
+  enabled: boolean;
+  packages: PromotionPackage[];
+  networks: { mtn: boolean; airtel: boolean };
+  points: { enabled: boolean; redeemThreshold: number };
+  payWindowHours: number;
+}
+
+export interface PromotionApplication {
+  id: string;
+  ref: string;
+  status: PromotionStatus;
+  title: string;
+  description: string;
+  productUrl: string;
+  shop: { name: string; slug: string } | null;
+  package: PromotionPackage | null;
+  feeUgx: number;
+  pointsCost: number;
+  payBy: string | null;
+  paidWith: 'momo' | 'points' | 'free' | 'manual' | null;
+  paidAt: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  reviewNote: string;
+  clicks: number;
+  createdAt: string;
+}
+
+export interface PromotionPayment {
+  id: string;
+  ref: string;
+  provider: string;
+  /** Masked, e.g. "+256 7** *** 456". */
+  phone: string;
+  amountUgx: number;
+  status: PaymentStatus;
+  failureReason: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface PromotionDetail {
+  application: PromotionApplication;
+  events: Array<{ id: string; type: string; label: string; actor: string; detail: string; createdAt: string }>;
+  payments: PromotionPayment[];
+  points: { available: number; redeemThreshold: number; canPay: boolean };
+  payment?: PromotionPayment;
+  unconfirmed?: boolean;
 }
 
 export interface Video {
@@ -152,6 +226,8 @@ export interface VisualSearchResult {
   storeName?: string;
   verifiedSeller?: boolean;
   featured?: boolean;
+  /** A paid promotion is live for this product (these are listed first). */
+  promoted?: boolean;
   /** Which connected shop the listing is from (absent for the demo catalog). */
   shop?: { id: string; name: string };
   /** Only present for the local perceptual-hash fallback, where it's a real similarity score. */
@@ -216,7 +292,7 @@ export interface AdminStats {
 
 export interface AppNotification {
   id: string;
-  type: 'follow' | 'comment';
+  type: 'follow' | 'comment' | 'promotion' | 'points';
   read: boolean;
   createdAt: string;
   commentText: string | null;

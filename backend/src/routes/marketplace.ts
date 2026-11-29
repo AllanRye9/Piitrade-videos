@@ -4,6 +4,7 @@ import { prisma } from '../db';
 import { toSearchResultDto, browseUrlFor } from '../lib/search/marketplace';
 import { searchSites } from '../lib/search/searchSites';
 import { searchLimiter } from '../middleware/rateLimit';
+import { markPromoted } from '../lib/rewards/promoted';
 
 const router = Router();
 
@@ -29,7 +30,7 @@ router.get('/search', searchLimiter, async (req: Request, res: Response) => {
   }
   console.log(`[Marketplace] manual search: "${q}"`);
   const outcome = await searchSites(q);
-  const results = outcome.results.map((p) => toSearchResultDto(p, q));
+  const results = await markPromoted(outcome.results.map((p) => toSearchResultDto(p, q)));
   res.json({ results, matchedQuery: outcome.matchedQuery, browseUrl: browseUrlFor(outcome.matchedQuery || q), shops: { searched: outcome.searched, failed: outcome.failed } });
 });
 

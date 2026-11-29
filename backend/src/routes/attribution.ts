@@ -6,14 +6,21 @@ import { getSessionId } from './videos';
 import { postbackLimiter, redirectLimiter, writeLimiter } from '../middleware/rateLimit';
 import {
   ATTRIBUTION_WINDOW_MS,
+  ORDER_TIME_SKEW_MS,
   hashId,
   hostMatchesSite,
   newClickToken,
+  normalizeProductUrl,
   parseConversion,
+  parseReversal,
   verifyPostback,
   withClickParams,
 } from '../lib/shops/attribution';
-import { commissionMinor, fromMinor, toMinor } from '../lib/core/money';
+import { fromMinor, toMinor } from '../lib/core/money';
+import { getSettings } from '../lib/core/settings';
+import { creditEarn, effectiveUnitsPerPoint, pointsForSale, reverseEarnForConversion } from '../lib/rewards/points';
+import { bumpPromotionClicks } from '../lib/rewards/promotions';
+import { notify } from '../lib/rewards/notify';
 
 /** Clicks by the same viewer on the same link within this window reuse one click row (double-taps, link re-opens). */
 const CLICK_DEDUPE_MS = 10_000;
@@ -77,6 +84,8 @@ export async function logClick(opts: { videoId: string; target: Target; viewerSe
       url: opts.target.url,
     },
   });
+  const key = normalizeProductUrl(opts.target.url);
+  if (key) bumpPromotionClicks(key); // counts toward a live paid promotion of this product, if there is one
   return { url: withClickParams(opts.target.url, { token, videoId: video.id }), token };
 }
 
@@ -109,26 +118,32 @@ router.post('/click', writeLimiter, async (req: Request, res: Response) => {
   res.json({ url: click.url });
 });
 
-// POST /api/attribution/conversion — a shop reports a sale.
-//
-//   X-Piitrade-Site:      <site slug>
-//   X-Piitrade-Timestamp: <unix ms>
-//   X-Piitrade-Signature: hex HMAC-SHA256(site secret, "<timestamp>.<raw body>")
-//   body: { clickToken, orderId, amount, currency }
-//
-// Idempotent on (site, orderId): replaying a postback returns 200 { duplicate: true } and changes nothing.
-router.post('/conversion', postbackLimiter, async (req: Request, res: Response) => {
+/** Checks the shop's HMAC signature on a postback and returns the shop. Same error for "unknown shop" and "bad signature". */
+async function authenticatePostback(req: Request) {
   const slug = String(req.header('x-piitrade-site') || '').trim();
   const timestamp = String(req.header('x-piitrade-timestamp') || '').trim();
   const signature = String(req.header('x-piitrade-signature') || '').trim();
   const raw: Buffer | undefined = (req as any).rawBody;
   if (!slug || !timestamp || !signature || !raw) throw new HttpError(400, 'Missing signature headers or body');
-
   const site = await prisma.site.findUnique({ where: { slug } });
-  // Same error for "unknown site" and "bad signature" so slugs can't be enumerated.
   if (!site || !site.active || !verifyPostback(site.postbackSecret, timestamp, raw.toString('utf8'), signature)) {
     throw new HttpError(401, 'Invalid signature');
   }
+  return site;
+}
+
+// POST /api/attribution/conversion — a shop reports a sale. The creator earns POINTS (not cash).
+//
+//   X-Piitrade-Site:      <site slug>
+//   X-Piitrade-Timestamp: <unix ms>
+//   X-Piitrade-Signature: hex HMAC-SHA256(site secret, "<timestamp>.<raw body>")
+//   body: { clickToken, orderId, amount, currency, orderedAt? }
+//
+// Points = max(minimum, floor(amount ÷ units-per-point)), capped if the admin set a cap. They start as "pending"
+// (so a refund can still cancel them) and become spendable after the hold period.
+// Idempotent on (site, orderId): replaying a postback returns 200 { duplicate: true } and changes nothing.
+router.post('/conversion', postbackLimiter, async (req: Request, res: Response) => {
+  const site = await authenticatePostback(req);
 
   const parsed = parseConversion(req.body);
   if ('error' in parsed) throw new HttpError(400, parsed.error);
@@ -137,25 +152,43 @@ router.post('/conversion', postbackLimiter, async (req: Request, res: Response) 
 
   const click = await prisma.click.findUnique({ where: { token: parsed.clickToken } });
   if (!click || click.siteId !== site.id) throw new HttpError(404, 'Unknown click token');
-  if (Date.now() - click.createdAt.getTime() > ATTRIBUTION_WINDOW_MS) throw new HttpError(422, 'This click is outside the attribution window');
 
+  // The window runs from the click to when the ORDER was placed (the shop's own timestamp), so a shop that confirms a
+  // cash-on-delivery or mobile-money order days later does not lose the creator's points.
+  const now = Date.now();
+  const orderedAt = parsed.orderedAt ?? new Date(now);
+  if (orderedAt.getTime() > now + ORDER_TIME_SKEW_MS) throw new HttpError(422, 'orderedAt is in the future');
+  if (orderedAt.getTime() < click.createdAt.getTime() - ORDER_TIME_SKEW_MS) throw new HttpError(422, 'The order was placed before the click');
+  if (orderedAt.getTime() - click.createdAt.getTime() > ATTRIBUTION_WINDOW_MS) throw new HttpError(422, 'This click is outside the attribution window');
+
+  const settings = await getSettings();
   // A creator buying through their own link earns nothing (the sale is still recorded).
   const selfReferral = !!click.creatorSessionId && !!click.viewerHash && click.viewerHash === hashId(click.creatorSessionId);
-  const owed = selfReferral || !click.creatorSessionId ? BigInt(0) : commissionMinor(amountMinor, site.commissionPct);
+  const points =
+    !settings.rewards.enabled || selfReferral || !click.creatorSessionId
+      ? 0
+      : pointsForSale({
+          amountMinor,
+          unitsPerPoint: effectiveUnitsPerPoint(site.unitsPerPoint, settings.rewards.unitsPerPoint),
+          min: settings.rewards.minPointsPerSale,
+          max: settings.rewards.maxPointsPerSale,
+        });
 
   try {
     const result = await prisma.$transaction(async (tx: any) => {
       const conversion = await tx.conversion.create({
-        data: { clickId: click.id, siteId: site.id, externalOrderId: parsed.orderId, amountMinor, currency: parsed.currency },
+        data: { clickId: click.id, siteId: site.id, externalOrderId: parsed.orderId, amountMinor, currency: parsed.currency, orderedAt },
       });
-      if (owed > BigInt(0) && click.creatorSessionId) {
-        await tx.payoutEntry.create({
-          data: { conversionId: conversion.id, creatorSessionId: click.creatorSessionId, amountMinor: owed, currency: parsed.currency },
-        });
+      if (points > 0 && click.creatorSessionId) {
+        await creditEarn(tx, { sessionId: click.creatorSessionId, points, conversionId: conversion.id, holdDays: settings.rewards.holdDays, note: `Sale at ${site.name}` });
       }
       return conversion;
     });
-    res.status(201).json({ ok: true, conversionId: result.id, credited: owed > BigInt(0), selfReferral });
+    if (points > 0 && click.creatorSessionId) {
+      const hold = settings.rewards.holdDays;
+      await notify(click.creatorSessionId, 'points', `You earned ${points} point${points === 1 ? '' : 's'} from a sale at ${site.name}${hold > 0 ? `. They can be used after ${hold} day${hold === 1 ? '' : 's'}.` : '.'}`);
+    }
+    res.status(201).json({ ok: true, conversionId: result.id, credited: points > 0, points, selfReferral });
   } catch (err: any) {
     if (err?.code === 'P2002') {
       res.status(200).json({ ok: true, duplicate: true });
@@ -165,7 +198,39 @@ router.post('/conversion', postbackLimiter, async (req: Request, res: Response) 
   }
 });
 
-// GET /api/attribution/earnings — the signed-in creator's ledger.
+// POST /api/attribution/reversal — a shop reports that an order was refunded or cancelled.
+//   Same signature headers as /conversion.  body: { orderId, reason? }
+// Points still on hold are voided; points already spendable are taken back (the balance can go below zero if they were spent).
+// Idempotent: reporting the same order twice changes nothing the second time.
+router.post('/reversal', postbackLimiter, async (req: Request, res: Response) => {
+  const site = await authenticatePostback(req);
+  const parsed = parseReversal(req.body);
+  if ('error' in parsed) throw new HttpError(400, parsed.error);
+
+  const conversion = await prisma.conversion.findUnique({ where: { siteId_externalOrderId: { siteId: site.id, externalOrderId: parsed.orderId } } });
+  if (!conversion) throw new HttpError(404, 'Unknown order');
+  if (conversion.reversedAt) {
+    res.status(200).json({ ok: true, duplicate: true });
+    return;
+  }
+  const note = `Refunded order${parsed.reason ? `: ${parsed.reason}` : ''}`;
+  const out = await prisma.$transaction(async (tx: any) => {
+    const r = await tx.conversion.updateMany({ where: { id: conversion.id, reversedAt: null }, data: { reversedAt: new Date() } });
+    if (r.count !== 1) return null;
+    return reverseEarnForConversion(tx, conversion.id, note);
+  });
+  if (!out) {
+    res.status(200).json({ ok: true, duplicate: true });
+    return;
+  }
+  const entry = await prisma.pointEntry.findUnique({ where: { conversionId: conversion.id } });
+  const taken = out.voided + out.clawedBack;
+  if (entry && taken > 0) await notify(entry.sessionId, 'points', `${taken} point${taken === 1 ? '' : 's'} from a sale at ${site.name} were taken back because the order was refunded.`);
+  res.json({ ok: true, voidedPoints: out.voided, reversedPoints: out.clawedBack });
+});
+
+// GET /api/attribution/earnings — the LEGACY cash ledger (entries created before points existed). Kept for older app versions;
+// current apps read GET /api/points.
 router.get('/earnings', requireAccount, async (req: Request, res: Response) => {
   const sessionId = getSessionId(req);
   const [grouped, entries] = await Promise.all([

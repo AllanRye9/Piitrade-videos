@@ -49,7 +49,8 @@ export default function PrivacyPage() {
         <li>To operate core features: the video feed, uploads, comments, follows, and notifications;</li>
         <li>To let you recover access to your account (password reset) and keep your handle/videos across devices;</li>
         <li>To show you matching listings from the Piitrade Marketplace when you search from a video;</li>
-        <li>To measure which videos lead to shop visits and sales, to show partner shops aggregate results, and to calculate commission owed to creators;</li>
+        <li>To measure which videos lead to shop visits and sales, to show partner shops aggregate results, and to award points to creators for sales that start from their videos;</li>
+        <li>To process promotion requests and fees: if you apply to promote a product we keep the application, and if you pay by MTN or Airtel mobile money we use your phone number to send the payment request and keep the transaction record (amount, time, status and the provider’s reference) so we can give you a receipt, resolve problems and meet our accounting obligations;</li>
         <li>To check that product tags do not reduce viewing: a random share of viewers is shown no tags and their watch time is compared in aggregate;</li>
         <li>To review content reported through the in-app report feature;</li>
         <li>To maintain the security and reliability of the Service, including rate-limiting abuse.</li>
@@ -62,6 +63,10 @@ export default function PrivacyPage() {
           <strong>The Piitrade Marketplace</strong> — the text of a search you run from a video is sent to it to find
           listings, and when you open a listing you leave this app and the Marketplace's own privacy policy governs
           what you do there;
+        </li>
+        <li>
+          <strong>Mobile-money providers</strong> (MTN and Airtel) — when you pay a promotion fee we send them your phone
+          number and the amount so they can ask you to approve the payment. We do not see or store your mobile-money PIN;
         </li>
         <li>
           <strong>Service providers</strong> who help us operate the Service (for example, media storage/CDN, email

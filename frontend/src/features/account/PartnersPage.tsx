@@ -158,7 +158,7 @@ export default function PartnersPage() {
           <ol className="list-decimal pl-5 space-y-1">
             <li>Expose a public listing endpoint: <code className="text-brand-amber">GET {'{apiBase}'}/api/listings?q=…</code> returning <code>{'{ listings: [{ id, title, price, … }] }'}</code>.</li>
             <li>Apply below with that API address. We call it and check it right away — if something is off, you see exactly what to fix.</li>
-            <li>We review it. Once approved you get a partner id and a postback secret to report sales (optional) so creators who send you buyers can earn a commission.</li>
+            <li>We review it. Once approved you get a partner id and a postback secret to report sales (optional) so creators who send you buyers can earn points.</li>
           </ol>
           <p className="text-white/50 text-xs">The full spec is in the repository at <code>docs/LISTING_SPEC.md</code>, and the partner guide at <code>docs/PARTNERS.md</code>.</p>
         </section>

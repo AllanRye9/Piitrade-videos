@@ -25,7 +25,10 @@ export const RESOURCES: ResourceDef[] = [
   { key: 'locations', label: 'Locations', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'sites', label: 'Shops (sites)', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'attribution', label: 'Attribution reports', actions: ['view'] },
-  { key: 'payouts', label: 'Creator payouts', actions: ['view', 'manage'] },
+  { key: 'payouts', label: 'Legacy cash payouts', actions: ['view', 'manage'] },
+  { key: 'points', label: 'Points & rewards', actions: ['view', 'manage'] },
+  { key: 'promotions', label: 'Product promotions', actions: ['view', 'manage'] },
+  { key: 'payments', label: 'Mobile-money payments', actions: ['view', 'manage'] },
   { key: 'settings', label: 'Site & app settings', actions: ['view', 'edit'] },
 ];
 

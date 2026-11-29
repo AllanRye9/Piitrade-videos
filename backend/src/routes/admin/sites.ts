@@ -20,6 +20,7 @@ function serialize(s: any, counts?: { clicks: number; conversions: number }) {
     country: s.country,
     currency: s.currency,
     commissionPct: s.commissionPct,
+    unitsPerPoint: s.unitsPerPoint,
     active: s.active,
     embedOrigins: s.embedOrigins ?? '',
     createdAt: s.createdAt,
@@ -52,6 +53,11 @@ function clean(body: any, partial: boolean) {
     const pct = Number(body.commissionPct);
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new HttpError(400, 'Commission must be between 0 and 100');
     d.commissionPct = pct;
+  }
+  if (body.unitsPerPoint !== undefined) {
+    const u = Number(body.unitsPerPoint);
+    if (!Number.isFinite(u) || u < 0 || u > 100_000_000) throw new HttpError(400, 'Order value per point must be 0 (use the default) or a positive number');
+    d.unitsPerPoint = u;
   }
   if (body.embedOrigins !== undefined) d.embedOrigins = normalizeOriginsInput(body.embedOrigins);
   if (body.active !== undefined) d.active = !!body.active;
@@ -137,6 +143,9 @@ router.delete('/:id', requirePermission('sites.delete'), async (req: AuthedReque
   if (!site) throw new HttpError(404, 'Shop not found');
   if ((await prisma.click.count({ where: { siteId: site.id } })) > 0) {
     throw new HttpError(409, 'This shop has click history, so it can’t be deleted. Disable it instead.');
+  }
+  if ((await prisma.promotionApplication.count({ where: { siteId: site.id } })) > 0) {
+    throw new HttpError(409, 'This shop has promotion applications, so it can’t be deleted. Disable it instead.');
   }
   await prisma.site.delete({ where: { id: site.id } });
   audit(req, 'site.delete', 'site', site.id, site.name);

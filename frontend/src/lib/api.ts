@@ -217,7 +217,7 @@ export const api = {
       body: JSON.stringify(form),
     }),
   getPartnerApplication: (id: string, token: string) =>
-    request<{ application: PartnerApplicationStatus; partner?: { slug: string; name: string; commissionPct: number }; credentials?: { postbackSecret: string; note: string } }>(
+    request<{ application: PartnerApplicationStatus; partner?: { slug: string; name: string }; credentials?: { postbackSecret: string; note: string } }>(
       `/api/partners/applications/${encodeURIComponent(id)}`,
       { headers: { 'X-Application-Token': token } }
     ),

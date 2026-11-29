@@ -114,7 +114,7 @@ export default function ProductsSheet({ video }: { video: Video }) {
   return (
     <Sheet title="Pin products" onClose={closeSheet} maxHeight={0.9}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={styles.help}>Viewers see a shop chip while the product is on screen, and you earn commission on sales that start from it.</Text>
+        <Text style={styles.help}>Viewers see a shop chip while the product is on screen, and you earn points on sales that start from it.</Text>
 
         {pins === null ? (
           <ActivityIndicator color={colors.textMuted} />

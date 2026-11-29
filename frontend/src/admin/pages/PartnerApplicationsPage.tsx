@@ -10,7 +10,7 @@ const TONE = { pending: 'amber', approved: 'green', rejected: 'red' } as const;
 function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const { can } = useAdminAuth();
-  const [commission, setCommission] = useState('5');
+  const [unitsPerPoint, setUnitsPerPoint] = useState('0');
   const [note, setNote] = useState('');
   const [check, setCheck] = useState<SiteTestResult | null>(null);
   const [checking, setChecking] = useState(false);
@@ -36,7 +36,7 @@ function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; 
       submitLabel={pending ? 'Approve & connect' : 'Close'}
       onSubmit={async () => {
         if (!pending) return onClose();
-        await adminApi.approvePartnerApplication(app.id, Number(commission), note);
+        await adminApi.approvePartnerApplication(app.id, Number(unitsPerPoint) || 0, note);
         toast('Partner approved — the shop is now connected');
         onDone();
       }}
@@ -64,8 +64,8 @@ function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; 
 
       {pending ? (
         <>
-          <Field label="Commission %" hint="Of each attributed order, owed to the creator whose video sent the buyer. Editable later in Shops.">
-            <input type="number" min={0} max={100} step="0.1" value={commission} onChange={(e) => setCommission(e.target.value)} className={inputCls} />
+          <Field label="Order value per point" hint="A creator whose video sends a buyer earns 1 point for this much order value, in the shop’s currency. 0 uses the default from Points → Settings. Editable later in Shops.">
+            <input type="number" min={0} step="any" value={unitsPerPoint} onChange={(e) => setUnitsPerPoint(e.target.value)} className={inputCls} />
           </Field>
           <Field label="Note to the applicant (optional)">
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={inputCls} />

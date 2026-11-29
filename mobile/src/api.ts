@@ -1,4 +1,4 @@
-import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, Earnings, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
+import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, PointsSummary, PromotionConfig, PromotionApplication, PromotionDetail, MomoNetwork, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
 import { fetchWithTimeout, isNetworkError } from './lib/net';
 import { setOffline } from './state/network';
 import { API_BASE } from './config';
@@ -112,7 +112,18 @@ export const api = {
   /** Batched viewing analytics (watch time, tag impressions). Best-effort; see lib/analytics.ts. */
   sendEvents: (events: unknown[]) =>
     request<{ accepted: number }>('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }) }),
-  getEarnings: () => request<Earnings>('/api/attribution/earnings'),
+  getPoints: (cursor?: string | null) => request<PointsSummary>(`/api/points${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
+  getPromotionConfig: () => request<PromotionConfig>('/api/promotions/config'),
+  listPromotions: () => request<{ applications: PromotionApplication[] }>('/api/promotions'),
+  getPromotion: (id: string) => request<PromotionDetail>(`/api/promotions/${id}`),
+  applyForPromotion: (body: { productUrl: string; title: string; description: string; packageId: string }) =>
+    request<PromotionDetail>('/api/promotions', json('POST', body)),
+  cancelPromotion: (id: string) => request<PromotionDetail>(`/api/promotions/${id}/cancel`, { method: 'POST' }),
+  payPromotionWithPoints: (id: string) => request<PromotionDetail>(`/api/promotions/${id}/pay/points`, { method: 'POST' }),
+  payPromotionWithMomo: (id: string, network: MomoNetwork, phone: string) =>
+    request<PromotionDetail>(`/api/promotions/${id}/pay/momo`, json('POST', { network, phone })),
+  /** "I approved it on my phone": asks the server to check with MTN/Airtel now. */
+  refreshPromotion: (id: string) => request<PromotionDetail>(`/api/promotions/${id}/refresh`, { method: 'POST' }),
   getConfig: () => request<SiteConfig>('/api/config'),
   getSites: () => request<{ sites: SiteInfo[] }>('/api/marketplace/sites'),
   getMyProducts: (videoId: string) => request<{ products: ProductPin[] }>(`/api/videos/${videoId}/products`),

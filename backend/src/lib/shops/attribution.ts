@@ -74,6 +74,18 @@ export interface ConversionInput {
   orderId: string;
   amount: unknown;
   currency: string;
+  /** When the shop says the order was placed (optional; defaults to "now" at the server). */
+  orderedAt: Date | null;
+}
+
+/** Clock-skew allowance when comparing a shop's timestamps with ours. */
+export const ORDER_TIME_SKEW_MS = 5 * 60 * 1000;
+
+/** Accepts an ISO string or unix milliseconds. null = not given; 'invalid' = given but unusable. */
+export function parseOrderedAt(v: unknown): Date | null | 'invalid' {
+  if (v === undefined || v === null || v === '') return null;
+  const d = typeof v === 'number' ? new Date(v) : typeof v === 'string' ? new Date(/^\d{10,}$/.test(v) ? Number(v) : v) : new Date(NaN);
+  return isNaN(d.getTime()) ? 'invalid' : d;
 }
 
 export function parseConversion(body: any): ConversionInput | { error: string } {
@@ -83,10 +95,19 @@ export function parseConversion(body: any): ConversionInput | { error: string } 
   if (!clickToken || clickToken.length > 100) return { error: 'clickToken is required' };
   if (!orderId || orderId.length > 120) return { error: 'orderId is required' };
   if (!/^[A-Z]{3}$/.test(currency)) return { error: 'currency must be a 3-letter ISO code' };
-  return { clickToken, orderId, amount: body?.amount, currency };
+  const orderedAt = parseOrderedAt(body?.orderedAt);
+  if (orderedAt === 'invalid') return { error: 'orderedAt must be an ISO date or unix milliseconds' };
+  return { clickToken, orderId, amount: body?.amount, currency, orderedAt };
 }
 
-/** Clicks older than this can no longer earn a commission. */
+/** A shop reporting that an order was refunded or cancelled. */
+export function parseReversal(body: any): { orderId: string; reason: string } | { error: string } {
+  const orderId = String(body?.orderId ?? '').trim();
+  if (!orderId || orderId.length > 120) return { error: 'orderId is required' };
+  return { orderId, reason: String(body?.reason ?? '').trim().slice(0, 150) };
+}
+
+/** An order placed more than this long after the click can no longer earn points. */
 export const ATTRIBUTION_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const PAYOUT_STATUSES = ['pending', 'approved', 'paid', 'reversed'] as const;

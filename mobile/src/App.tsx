@@ -15,7 +15,8 @@ import NotificationsSheet from './sheets/NotificationsSheet';
 import ProfileSheet from './sheets/ProfileSheet';
 import SettingsSheet from './sheets/SettingsSheet';
 import UploadSheet from './sheets/UploadSheet';
-import EarningsSheet from './sheets/EarningsSheet';
+import PointsSheet from './sheets/PointsSheet';
+import PromotionsSheet from './sheets/PromotionsSheet';
 import SavedItemsSheet from './sheets/SavedItemsSheet';
 import ProductsSheet from './sheets/ProductsSheet';
 import * as ExpoLinking from 'expo-linking';
@@ -37,7 +38,8 @@ function SheetHost() {
     case 'more': return <MoreSheet video={sheet.video} onDeleted={sheet.onDeleted} />;
     case 'find': return <FindSheet initialQuery={sheet.initialQuery} videoId={sheet.videoId} positionMs={sheet.positionMs} />;
     case 'products': return <ProductsSheet video={sheet.video} />;
-    case 'earnings': return <EarningsSheet />;
+    case 'points': return <PointsSheet />;
+    case 'promotions': return <PromotionsSheet />;
     case 'saved': return <SavedItemsSheet />;
   }
 }
