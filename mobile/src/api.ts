@@ -1,4 +1,4 @@
-import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, PointsSummary, PromotionConfig, PromotionApplication, PromotionDetail, MomoNetwork, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
+import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, PointsSummary, Earnings, PromotionConfig, PromotionApplication, PromotionDetail, MomoNetwork, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
 import { fetchWithTimeout, isNetworkError } from './lib/net';
 import { setOffline } from './state/network';
 import { API_BASE } from './config';
@@ -113,6 +113,7 @@ export const api = {
   sendEvents: (events: unknown[]) =>
     request<{ accepted: number }>('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }) }),
   getPoints: (cursor?: string | null) => request<PointsSummary>(`/api/points${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
+  getEarnings: () => request<Earnings>('/api/attribution/earnings'),
   getPromotionConfig: () => request<PromotionConfig>('/api/promotions/config'),
   listPromotions: () => request<{ applications: PromotionApplication[] }>('/api/promotions'),
   getPromotion: (id: string) => request<PromotionDetail>(`/api/promotions/${id}`),

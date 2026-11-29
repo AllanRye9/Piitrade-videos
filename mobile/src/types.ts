@@ -93,6 +93,19 @@ export interface PointsSummary {
   nextCursor: string | null;
 }
 
+export interface Earnings {
+  balances: Array<{ currency: string; pending: number; approved: number; paid: number }>;
+  entries: Array<{
+    id: string;
+    amount: number;
+    currency: string;
+    status: 'pending' | 'approved' | 'paid' | 'reversed';
+    createdAt: string;
+    videoId: string | null;
+    videoTitle: string | null;
+  }>;
+}
+
 export type PromotionStatus = 'pending_review' | 'approved' | 'rejected' | 'active' | 'suspended' | 'completed' | 'cancelled' | 'lapsed';
 export type PaymentStatus = 'initiated' | 'pending' | 'successful' | 'failed' | 'expired' | 'cancelled';
 export type MomoNetwork = 'mtn' | 'airtel';
