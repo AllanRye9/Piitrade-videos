@@ -1,10 +1,29 @@
-import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, PointsSummary, Earnings, PromotionConfig, PromotionApplication, PromotionDetail, MomoNetwork, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
+import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, PointsSummary, PromotionConfig, PromotionApplication, PromotionDetail, MomoNetwork, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
 import { fetchWithTimeout, isNetworkError } from './lib/net';
 import { setOffline } from './state/network';
 import { API_BASE } from './config';
 import { buildApiUrl } from './lib/apiBase';
 import { describeBadSuccessBody, describeHttpFailure, hostLabel } from './lib/httpError';
 import { getSessionId } from './lib/session';
+import {
+  normalizeAccounts,
+  normalizeComments,
+  normalizeCursor,
+  normalizeFrameResponse,
+  normalizeHashtags,
+  normalizeMarketplaceResponse,
+  normalizeNotifications,
+  normalizePins,
+  normalizePointsSummary,
+  normalizePromotionApplications,
+  normalizePromotionConfig,
+  normalizePromotionDetail,
+  normalizeSavedItems,
+  normalizeSites,
+  normalizeSuggestions,
+  normalizeVideo,
+  normalizeVideos,
+} from './lib/safeData';
 
 export class ApiError extends Error {
   code?: string;
@@ -40,7 +59,7 @@ export interface TrimRange {
   end: number;
 }
 
-type AuthResult = { sessionId: string; email: string; handle: string | null; displayName: string | null; avatar: string | null; bio: string | null };
+export type AuthResult = { sessionId: string; email: string; handle: string | null; displayName: string | null; avatar: string | null; bio: string | null };
 
 let onSignInRequired: (() => void) | null = null;
 /** The app registers a handler that opens the sign-in popup when the server says a write needs an account. */
@@ -78,23 +97,49 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 }
 
-const json = (method: string, body: unknown): RequestInit => ({
+const json = (method: 'POST' | 'PUT', body: unknown): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 });
 
+/** `?cursor=…` for a paged list, or nothing for the first page. */
+const cursorQuery = (cursor?: string | null): string => (cursor ? `?cursor=${encodeURIComponent(cursor)}` : '');
+
+/** A promotion response without a usable application is an error the sheet can show, not a crash. */
+function asPromotionDetail(raw: unknown): PromotionDetail {
+  const detail = normalizePromotionDetail(raw);
+  if (!detail) throw new ApiError('That application is not available.', { path: '/api/promotions' });
+  return detail;
+}
+
 export const api = {
+  // Video lists are normalised (lib/safeData.ts): always arrays of complete rows, so a partial or malformed row
+  // from the server can never crash the feed, Trending, New videos, search or a hashtag page.
   listVideos: (cursor?: string | null) =>
-    request<{ videos: Video[]; nextCursor: string | null }>(`/api/videos${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
-  getTrendingVideos: () => request<{ videos: Video[] }>('/api/videos/trending'),
-  searchVideos: (q: string) => request<{ videos: Video[] }>(`/api/videos/search?q=${encodeURIComponent(q)}`),
-  getHashtagVideos: (tag: string, cursor?: string | null) =>
-    request<{ tag: string; videos: Video[]; nextCursor: string | null }>(
-      `/api/videos/hashtag/${encodeURIComponent(tag)}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
+    request<{ videos?: unknown; nextCursor?: unknown } | undefined>(`/api/videos${cursorQuery(cursor)}`).then(
+      (r): { videos: Video[]; nextCursor: string | null } => ({ videos: normalizeVideos(r?.videos), nextCursor: normalizeCursor(r?.nextCursor) })
     ),
-  getTrendingHashtags: () => request<{ hashtags: TrendingHashtag[] }>('/api/videos/hashtags/trending'),
-  getVideo: (id: string) => request<{ video: Video }>(`/api/videos/${id}`),
+  getTrendingVideos: () =>
+    request<{ videos?: unknown } | undefined>('/api/videos/trending').then((r): { videos: Video[] } => ({ videos: normalizeVideos(r?.videos) })),
+  searchVideos: (q: string) =>
+    request<{ videos?: unknown } | undefined>(`/api/videos/search?q=${encodeURIComponent(q)}`).then((r): { videos: Video[] } => ({ videos: normalizeVideos(r?.videos) })),
+  getHashtagVideos: (tag: string, cursor?: string | null) =>
+    request<{ tag?: unknown; videos?: unknown; nextCursor?: unknown } | undefined>(
+      `/api/videos/hashtag/${encodeURIComponent(tag)}${cursorQuery(cursor)}`
+    ).then((r): { tag: string; videos: Video[]; nextCursor: string | null } => ({
+      tag: typeof r?.tag === 'string' && r.tag ? r.tag : tag,
+      videos: normalizeVideos(r?.videos),
+      nextCursor: normalizeCursor(r?.nextCursor),
+    })),
+  getTrendingHashtags: () =>
+    request<{ hashtags?: unknown } | undefined>('/api/videos/hashtags/trending').then((r): { hashtags: TrendingHashtag[] } => ({ hashtags: normalizeHashtags(r?.hashtags) })),
+  getVideo: (id: string) =>
+    request<{ video?: unknown } | undefined>(`/api/videos/${id}`).then((r): { video: Video } => {
+      const video = normalizeVideo(r?.video);
+      if (!video) throw new ApiError('This video is not available.', { path: `/api/videos/${id}` });
+      return { video };
+    }),
   reportVideo: (id: string, reason: 'spam' | 'inappropriate' | 'copyright' | 'other') =>
     request<{ reported: boolean }>(`/api/videos/${id}/report`, json('POST', { reason })),
   /** Counts one view per session per video (server de-duplicates). Fire-and-forget. */
@@ -103,36 +148,43 @@ export const api = {
   deleteComment: (videoId: string, commentId: string) => request<{ comments: number }>(`/api/videos/${videoId}/comments/${commentId}`, { method: 'DELETE' }),
   /** Logs a product tap and returns the destination with attribution params (the session id stays in a header, never a URL). */
   clickThrough: (videoId: string, target: { productId?: string; url?: string }) =>
-    request<{ url: string }>('/api/attribution/click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ videoId, ...target }) }),
+    request<{ url: string }>('/api/attribution/click', json('POST', { videoId, ...target })),
   /** Saves a pinned product to the viewer's list. Idempotent; works for guests (no sign-in prompt). */
   saveProduct: (videoId: string, productId: string) =>
-    request<{ saved: boolean; id: string; count: number }>('/api/saved-items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ videoId, productId }) }),
-  getSavedItems: () => request<{ items: SavedItem[] }>('/api/saved-items'),
+    request<{ saved: boolean; id: string; count: number }>('/api/saved-items', json('POST', { videoId, productId })),
+  getSavedItems: () => request<{ items?: unknown } | undefined>('/api/saved-items').then((r): { items: SavedItem[] } => ({ items: normalizeSavedItems(r?.items) })),
   deleteSavedItem: (id: string) => request<void>(`/api/saved-items/${id}`, { method: 'DELETE' }),
   /** Batched viewing analytics (watch time, tag impressions). Best-effort; see lib/analytics.ts. */
   sendEvents: (events: unknown[]) =>
-    request<{ accepted: number }>('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }) }),
-  getPoints: (cursor?: string | null) => request<PointsSummary>(`/api/points${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
-  getEarnings: () => request<Earnings>('/api/attribution/earnings'),
-  getPromotionConfig: () => request<PromotionConfig>('/api/promotions/config'),
-  listPromotions: () => request<{ applications: PromotionApplication[] }>('/api/promotions'),
-  getPromotion: (id: string) => request<PromotionDetail>(`/api/promotions/${id}`),
+    request<{ accepted: number }>('/api/events', json('POST', { events })),
+  getPoints: (cursor?: string | null) =>
+    request<unknown>(`/api/points${cursorQuery(cursor)}`).then((r): PointsSummary => normalizePointsSummary(r)),
+  getPromotionConfig: () => request<unknown>('/api/promotions/config').then((r): PromotionConfig => normalizePromotionConfig(r)),
+  listPromotions: () =>
+    request<{ applications?: unknown } | undefined>('/api/promotions').then((r): { applications: PromotionApplication[] } => ({ applications: normalizePromotionApplications(r?.applications) })),
+  getPromotion: (id: string) => request<unknown>(`/api/promotions/${id}`).then(asPromotionDetail),
   applyForPromotion: (body: { productUrl: string; title: string; description: string; packageId: string }) =>
-    request<PromotionDetail>('/api/promotions', json('POST', body)),
-  cancelPromotion: (id: string) => request<PromotionDetail>(`/api/promotions/${id}/cancel`, { method: 'POST' }),
-  payPromotionWithPoints: (id: string) => request<PromotionDetail>(`/api/promotions/${id}/pay/points`, { method: 'POST' }),
+    request<unknown>('/api/promotions', json('POST', body)).then(asPromotionDetail),
+  cancelPromotion: (id: string) => request<unknown>(`/api/promotions/${id}/cancel`, { method: 'POST' }).then(asPromotionDetail),
+  payPromotionWithPoints: (id: string) => request<unknown>(`/api/promotions/${id}/pay/points`, { method: 'POST' }).then(asPromotionDetail),
   payPromotionWithMomo: (id: string, network: MomoNetwork, phone: string) =>
-    request<PromotionDetail>(`/api/promotions/${id}/pay/momo`, json('POST', { network, phone })),
+    request<unknown>(`/api/promotions/${id}/pay/momo`, json('POST', { network, phone })).then(asPromotionDetail),
   /** "I approved it on my phone": asks the server to check with MTN/Airtel now. */
-  refreshPromotion: (id: string) => request<PromotionDetail>(`/api/promotions/${id}/refresh`, { method: 'POST' }),
+  refreshPromotion: (id: string) => request<unknown>(`/api/promotions/${id}/refresh`, { method: 'POST' }).then(asPromotionDetail),
   getConfig: () => request<SiteConfig>('/api/config'),
-  getSites: () => request<{ sites: SiteInfo[] }>('/api/marketplace/sites'),
-  getMyProducts: (videoId: string) => request<{ products: ProductPin[] }>(`/api/videos/${videoId}/products`),
-  setProducts: (videoId: string, products: ProductPin[]) => request<{ products: unknown[] }>(`/api/videos/${videoId}/products`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ products }) }),
-  suggestProducts: (videoId: string) => request<{ suggestions: ProductSuggestion[] }>(`/api/videos/${videoId}/suggest-products`, { method: 'POST' }),
+  getSites: () => request<{ sites?: unknown } | undefined>('/api/marketplace/sites').then((r): { sites: SiteInfo[] } => ({ sites: normalizeSites(r?.sites) })),
+  getMyProducts: (videoId: string) =>
+    request<{ products?: unknown } | undefined>(`/api/videos/${videoId}/products`).then((r): { products: ProductPin[] } => ({ products: normalizePins(r?.products) })),
+  setProducts: (videoId: string, products: ProductPin[]) => request<{ products: unknown[] }>(`/api/videos/${videoId}/products`, json('PUT', { products })),
+  suggestProducts: (videoId: string) =>
+    request<{ suggestions?: unknown } | undefined>(`/api/videos/${videoId}/suggest-products`, { method: 'POST' }).then(
+      (r): { suggestions: ProductSuggestion[] } => ({ suggestions: normalizeSuggestions(r?.suggestions) })
+    ),
   /** Screenshot search: the server cuts the frame at `atMs` out of the stored video, has the AI read it, and tries nearby frames if it can't. */
   frameSearch: (videoId: string, atMs: number) =>
-    request<FrameSearchResponse>('/api/frame-search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ videoId, atMs: Math.max(0, Math.round(atMs)) }) }),
+    request<unknown>('/api/frame-search', json('POST', { videoId, atMs: Math.max(0, Math.round(Number.isFinite(atMs) ? atMs : 0)) })).then(
+      (r): FrameSearchResponse => normalizeFrameResponse(r)
+    ),
   shareVideo: (id: string) => request<{ shares: number }>(`/api/videos/${id}/share`, { method: 'POST' }),
 
   uploadVideo: (
@@ -200,14 +252,17 @@ export const api = {
   favorite: (id: string) => request<{ favorited: boolean }>(`/api/videos/${id}/favorite`, { method: 'POST' }),
   save: (id: string) => request<{ saved: boolean }>(`/api/videos/${id}/save`, { method: 'POST' }),
 
-  getComments: (id: string) => request<{ comments: Comment[] }>(`/api/videos/${id}/comments`),
-  getReplies: (id: string, commentId: string) => request<{ replies: Comment[] }>(`/api/videos/${id}/comments/${commentId}/replies`),
+  getComments: (id: string) =>
+    request<{ comments?: unknown } | undefined>(`/api/videos/${id}/comments`).then((r): { comments: Comment[] } => ({ comments: normalizeComments(r?.comments) })),
+  getReplies: (id: string, commentId: string) =>
+    request<{ replies?: unknown } | undefined>(`/api/videos/${id}/comments/${commentId}/replies`).then((r): { replies: Comment[] } => ({ replies: normalizeComments(r?.replies) })),
   likeComment: (id: string, commentId: string) =>
     request<{ liked: boolean; likes: number }>(`/api/videos/${id}/comments/${commentId}/like`, { method: 'POST' }),
   postComment: (id: string, text: string, author?: string, parentId?: string) =>
     request<{ comment: Comment; comments: number }>(`/api/videos/${id}/comments`, json('POST', { text, author, parentId })),
 
-  marketplaceSearch: (query: string) => request<MarketplaceSearchResponse>(`/api/marketplace/search?q=${encodeURIComponent(query)}`),
+  marketplaceSearch: (query: string) =>
+    request<unknown>(`/api/marketplace/search?q=${encodeURIComponent(query)}`).then((r): MarketplaceSearchResponse => normalizeMarketplaceResponse(r)),
 
   getProfile: () => request<{ avatar: string | null; displayName: string | null; handle: string | null; bio: string | null }>('/api/profile'),
   updateProfile: (fields: { displayName?: string | null; bio?: string | null }) =>
@@ -220,14 +275,19 @@ export const api = {
   },
   deleteAvatar: () => request<void>('/api/profile/avatar', { method: 'DELETE' }),
 
-  discoverAccounts: (q?: string) => request<{ accounts: AccountSummary[] }>(`/api/accounts${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-  getAccount: (handle: string) => request<{ account: AccountSummary; videos: Video[] }>(`/api/accounts/${encodeURIComponent(handle)}`),
+  discoverAccounts: (q?: string) =>
+    request<{ accounts?: unknown } | undefined>(`/api/accounts${q ? `?q=${encodeURIComponent(q)}` : ''}`).then((r): { accounts: AccountSummary[] } => ({ accounts: normalizeAccounts(r?.accounts) })),
+  getAccount: (handle: string) =>
+    request<{ account?: AccountSummary; videos?: unknown } | undefined>(`/api/accounts/${encodeURIComponent(handle)}`).then((r): { account: AccountSummary; videos: Video[] } => {
+      if (!r || !r.account) throw new ApiError('This account is not available.', { path: `/api/accounts/${handle}` });
+      return { account: r.account, videos: normalizeVideos(r.videos) };
+    }),
   followAccount: (handle: string) =>
     request<{ following: boolean; followersCount: number }>(`/api/accounts/${encodeURIComponent(handle)}/follow`, { method: 'POST' }),
 
   getNotifications: (cursor?: string | null) =>
-    request<{ notifications: AppNotification[]; nextCursor: string | null; unreadCount: number }>(
-      `/api/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
+    request<unknown>(`/api/notifications${cursorQuery(cursor)}`).then(
+      (r): { notifications: AppNotification[]; nextCursor: string | null; unreadCount: number } => normalizeNotifications(r)
     ),
   markNotificationsRead: () => request<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' }),
 

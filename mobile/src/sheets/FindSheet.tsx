@@ -142,7 +142,7 @@ export default function FindSheet({ initialQuery, videoId, positionMs }: { initi
         <FlatList
           style={{ flex: 1 }}
           data={results}
-          keyExtractor={(r) => r.id}
+          keyExtractor={(r, i) => (r.id ? `${r.id}` : `result-${i}`)}
           contentContainerStyle={{ padding: space.lg, gap: space.md }}
           ListHeaderComponent={unavailable.length ? <Text style={styles.note}>Couldn’t reach {unavailable.join(', ')} just now, so these results may be incomplete.</Text> : undefined}
           ListEmptyComponent={<Text style={styles.empty}>No listings matched “{query}”.</Text>}
@@ -155,7 +155,7 @@ export default function FindSheet({ initialQuery, videoId, positionMs }: { initi
           }
           renderItem={({ item }) => (
             <Pressable onPress={() => open(item.listingUrl)} style={styles.card}>
-              <Image source={{ uri: mediaUrl(item.image) }} style={styles.img} contentFit="cover" />
+              {item.image ? <Image source={{ uri: mediaUrl(item.image) }} style={styles.img} contentFit="cover" /> : <View style={styles.img} />}
               <View style={{ flex: 1, gap: 2 }}>
                 {item.promoted ? <Text style={styles.promoted}>Promoted</Text> : null}
                 <Text style={styles.name} numberOfLines={2}>

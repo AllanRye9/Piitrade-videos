@@ -83,7 +83,21 @@ app.use(publicRouter); // /embed, /v, /embed.js, /api/oembed, /api/embed/by-prod
 // Centralized error handler. Thanks to `express-async-errors`, any
 // error thrown (or rejected promise) inside an async route handler
 // ends up here instead of hanging the request or crashing the process.
-app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  // The response already started (a stream failed half way): Express must close the connection; writing again would throw.
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+  // A request body that is not valid JSON, or is too large, is the caller's mistake (4xx), not a server fault.
+  if (err && err.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'The request body is not valid JSON.' });
+    return;
+  }
+  if (err && err.type === 'entity.too.large') {
+    res.status(413).json({ error: 'The request is too large.' });
+    return;
+  }
   if (err instanceof multer.MulterError) {
     const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     res.status(status).json({ error: err.message });
@@ -95,6 +109,11 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   }
   console.error(err);
   res.status(500).json({ error: 'Internal server error' });
+});
+
+// A rejected promise nobody awaited (fire-and-forget work) ends the process on Node 15+. Log it and keep serving.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason);
 });
 
 startRewardJobs();

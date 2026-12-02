@@ -22,6 +22,9 @@ const STATUS: Record<PromotionStatus, { label: string; color: string }> = {
   lapsed: { label: 'Payment window closed', color: colors.textMuted },
 };
 
+/** A status this version of the app does not know (added later on the server) gets a neutral label, never a crash. */
+const statusInfo = (s: string): { label: string; color: string } => (STATUS as Record<string, { label: string; color: string }>)[s] ?? { label: 'Updated', color: colors.textMuted };
+
 /** One line saying what happens next. */
 function nextStep(a: PromotionApplication): string {
   switch (a.status) {
@@ -89,7 +92,7 @@ function List({ apps, config, error, onNew, onOpen }: { apps: PromotionApplicati
         <Pressable key={a.id} style={styles.card} onPress={() => onOpen(a.id)}>
           <View style={styles.row}>
             <Text style={styles.cardTitle} numberOfLines={1}>{a.title}</Text>
-            <Text style={[styles.badge, { color: STATUS[a.status].color }]}>{STATUS[a.status].label}</Text>
+            <Text style={[styles.badge, { color: statusInfo(a.status).color }]}>{statusInfo(a.status).label}</Text>
           </View>
           <Text style={styles.sub} numberOfLines={2}>{nextStep(a)}</Text>
           <Text style={styles.ref}>{a.ref}{a.shop ? ` · ${a.shop.name}` : ''}</Text>
@@ -187,7 +190,7 @@ function Detail({ id, config }: { id: string; config: PromotionConfig | null }) 
       <View style={styles.card}>
         <View style={styles.row}>
           <Text style={styles.cardTitle} numberOfLines={2}>{a.title}</Text>
-          <Text style={[styles.badge, { color: STATUS[a.status].color }]}>{STATUS[a.status].label}</Text>
+          <Text style={[styles.badge, { color: statusInfo(a.status).color }]}>{statusInfo(a.status).label}</Text>
         </View>
         <Text style={styles.sub}>{nextStep(a)}</Text>
         <Text style={styles.ref}>{a.ref}{a.package ? ` · ${a.package.name}, ${a.package.durationDays} days` : ''}</Text>

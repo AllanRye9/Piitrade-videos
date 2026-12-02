@@ -1,7 +1,8 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import ErrorBoundary from './components/ErrorBoundary';
 import GuestNudge from './components/GuestNudge';
 import SiteNotice from './components/SiteNotice';
 import UploadStatus from './components/UploadStatus';
@@ -22,12 +23,12 @@ import ProductsSheet from './sheets/ProductsSheet';
 import * as ExpoLinking from 'expo-linking';
 import { parseVideoLink } from './lib/products';
 import { startAnalytics } from './lib/analytics';
+import { installCrashGuard } from './lib/crashGuard';
 import { AppProvider, useApp } from './state/AppContext';
+import type { SheetDescriptor } from './state/AppContext';
 import { colors } from './theme';
 
-function SheetHost() {
-  const { sheet } = useApp();
-  if (!sheet) return null;
+function renderSheet(sheet: SheetDescriptor): React.ReactElement | null {
   switch (sheet.type) {
     case 'auth': return <AuthSheet reason={sheet.reason} />;
     case 'upload': return <UploadSheet draft={sheet.draft} />;
@@ -41,7 +42,56 @@ function SheetHost() {
     case 'points': return <PointsSheet />;
     case 'promotions': return <PromotionsSheet />;
     case 'saved': return <SavedItemsSheet />;
+    default: return null;
   }
+}
+
+const notifyProblem = (what: string) =>
+  Alert.alert('Something went wrong', `That ${what} hit a problem and was closed. Please try again.`);
+
+/** A sheet that fails to render is closed (with a message) instead of taking the app down with it. */
+function SheetHost() {
+  const { sheet, closeSheet } = useApp();
+  if (!sheet) return null;
+  return (
+    <ErrorBoundary
+      silent
+      resetKey={sheet}
+      onError={() => {
+        closeSheet();
+        notifyProblem('sheet');
+      }}
+    >
+      {renderSheet(sheet)}
+    </ErrorBoundary>
+  );
+}
+
+/** Same for pages (Discover, hashtag, account, video, viewer): the broken page is popped, the app stays up. */
+function GuardedPages() {
+  const { pages, popPage } = useApp();
+  return (
+    <ErrorBoundary
+      silent
+      resetKey={pages.length}
+      onError={() => {
+        popPage();
+        notifyProblem('page');
+      }}
+    >
+      <PageHost />
+    </ErrorBoundary>
+  );
+}
+
+/** The feed gets a "Try again" screen: remounting it reloads its data. */
+function GuardedFeed() {
+  const [attempt, setAttempt] = React.useState(0);
+  return (
+    <ErrorBoundary resetKey={attempt} onReset={() => setAttempt((n) => n + 1)}>
+      <FeedScreen key={attempt} />
+    </ErrorBoundary>
+  );
 }
 
 /** Opens a video when the app is launched or resumed from piitrade://v/<id> or a link to this site's /v/<id>. */
@@ -74,8 +124,8 @@ function Shell() {
   return (
     <View style={styles.root}>
       {/* Signed-out viewers land straight on the feed — no login wall. */}
-      <FeedScreen />
-      <PageHost />
+      <GuardedFeed />
+      <GuardedPages />
       <GuestNudge />
       <UploadStatus />
       <SheetHost />
@@ -85,6 +135,8 @@ function Shell() {
 }
 
 export default function App() {
+  // Errors thrown inside a tap handler or timer are not caught by error boundaries; keep them from closing the app.
+  React.useEffect(() => installCrashGuard((message) => Alert.alert('Something went wrong', message)), []);
   return (
     <SafeAreaProvider>
       <AppProvider>

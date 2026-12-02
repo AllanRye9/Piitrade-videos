@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, setSignInRequiredHandler } from '../api';
+import type { AuthResult } from '../api';
 import type { Video } from '../types';
 import { getSiteConfig } from './siteConfig';
 import { initialPromptState, tickPrompt, PromptState } from '../lib/guestPrompt';
@@ -31,15 +32,6 @@ export type PageDescriptor =
   | { name: 'tag'; tag: string }
   | { name: 'video'; id: string }
   | { name: 'viewer'; videos: Video[]; index: number; title?: string };
-
-interface AuthResult {
-  sessionId: string;
-  email: string;
-  handle: string | null;
-  displayName: string | null;
-  avatar: string | null;
-  bio: string | null;
-}
 
 interface AppContextValue {
   ready: boolean;
@@ -90,17 +82,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const signedIn = !!email;
 
   // Boot: load session + persisted prefs before the first render of the feed.
+  // A failure here (storage unreadable, session bootstrap error) must never leave the app stuck on the loading
+  // screen: each step is isolated, and the app always becomes ready (as a guest if the session could not load).
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      await Promise.all([bootstrapSession(), hydrateMuted()]);
-      setEmail(getAccountEmail());
-      setReady(true);
+      await Promise.allSettled([bootstrapSession(), hydrateMuted()]);
+      try {
+        if (!cancelled) setEmail(getAccountEmail());
+      } catch (e) {
+        console.warn('Could not read the saved account', e);
+      }
+      if (!cancelled) setReady(true);
     })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Load the account profile once signed in.
   useEffect(() => {
-    if (ready && signedIn) ensureProfileLoaded(true);
+    if (!ready || !signedIn) return;
+    try {
+      Promise.resolve(ensureProfileLoaded(true)).catch(() => {});
+    } catch {
+      /* the profile loads again next time it is needed */
+    }
   }, [ready, signedIn]);
 
   // Unread badge poll — signed-in only (guests have no notifications).
@@ -206,11 +213,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Only real watch time counts, and never while another popup is up. The timing comes from the admin's
       // "Site & app settings" (read each tick, so a change applies without restarting the app).
       if (!watchingRef.current || blockedRef.current) return;
-      const r = tickPrompt(promptRef.current, getSiteConfig().guestPrompt);
-      promptRef.current = r.state;
-      if (r.show) {
-        setNudgeVisible(true);
-        AsyncStorage.setItem(NUDGE_STATE_KEY, '1').catch(() => {});
+      try {
+        const r = tickPrompt(promptRef.current, getSiteConfig().guestPrompt);
+        promptRef.current = r.state;
+        if (r.show) {
+          setNudgeVisible(true);
+          AsyncStorage.setItem(NUDGE_STATE_KEY, '1').catch(() => {});
+        }
+      } catch (e) {
+        // A bad settings value must not throw out of a timer (that would close the app).
+        console.warn('Guest prompt skipped', e);
       }
     }, 1000);
     return () => clearInterval(tick);
