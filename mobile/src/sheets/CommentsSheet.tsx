@@ -163,7 +163,7 @@ export default function CommentsSheet({ video, onCountChange }: { video: Video; 
         renderItem={({ item }) => <Thread c={item} onReply={setReplyTo} isVideoOwner={!!video.uploader?.isOwn} onDelete={removeComment} />}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={loading ? <ActivityIndicator color={colors.textMuted} style={{ marginTop: 40 }} /> : error ? null : <Text style={styles.empty}>No comments yet — be the first.</Text>}
+        ListEmptyComponent={loading ? <ActivityIndicator color={colors.textMuted} style={{ marginTop: 40 }} /> : error ? undefined : <Text style={styles.empty}>No comments yet — be the first.</Text>}
       />
       <ErrorText>{error}</ErrorText>
       {replyTo && (

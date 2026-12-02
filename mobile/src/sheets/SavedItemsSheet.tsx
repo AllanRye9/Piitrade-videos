@@ -51,7 +51,7 @@ export default function SavedItemsSheet() {
           contentContainerStyle={styles.body}
           ListHeaderComponent={<ErrorText>{error}</ErrorText>}
           ListEmptyComponent={
-            error ? null : (
+            error ? undefined : (
             <View style={styles.empty}>
               <Icon name="bookmark-outline" size={40} color={colors.textMuted} />
               <Text style={styles.emptyTitle}>Nothing saved yet</Text>

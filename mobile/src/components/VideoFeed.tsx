@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { FlatList, RefreshControl } from 'react-native';
-import type { ViewToken } from 'react-native';
+import type { ViewToken } from '@react-native/virtualized-lists';
 import type { Video } from '../types';
 import { colors } from '../theme';
 import VideoCard from './VideoCard';

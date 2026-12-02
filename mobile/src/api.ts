@@ -1,4 +1,4 @@
-import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, PointsSummary, PromotionConfig, PromotionApplication, PromotionDetail, MomoNetwork, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
+import type { SavedItem, Video, Comment, MarketplaceSearchResponse, AccountSummary, AppNotification, TrendingHashtag, PointsSummary, Earnings, PromotionConfig, PromotionApplication, PromotionDetail, MomoNetwork, ProductPin, ProductSuggestion, SiteInfo, SiteConfig, FrameSearchResponse } from './types';
 import { fetchWithTimeout, isNetworkError } from './lib/net';
 import { setOffline } from './state/network';
 import { API_BASE } from './config';
@@ -159,6 +159,7 @@ export const api = {
     request<{ accepted: number }>('/api/events', json('POST', { events })),
   getPoints: (cursor?: string | null) =>
     request<unknown>(`/api/points${cursorQuery(cursor)}`).then((r): PointsSummary => normalizePointsSummary(r)),
+  getEarnings: () => request<Earnings>('/api/attribution/earnings'),
   getPromotionConfig: () => request<unknown>('/api/promotions/config').then((r): PromotionConfig => normalizePromotionConfig(r)),
   listPromotions: () =>
     request<{ applications?: unknown } | undefined>('/api/promotions').then((r): { applications: PromotionApplication[] } => ({ applications: normalizePromotionApplications(r?.applications) })),
