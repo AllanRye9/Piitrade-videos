@@ -2,10 +2,10 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, setSignInRequiredHandler } from '../api';
-import type { AuthResult } from '../api';
 import type { Video } from '../types';
 import { getSiteConfig } from './siteConfig';
 import { initialPromptState, tickPrompt, PromptState } from '../lib/guestPrompt';
+import { usePollWhileForeground } from '../lib/usePollWhileForeground';
 import { bootstrapSession, getAccountEmail, setAccountEmail, setSessionId, resetSessionId } from '../lib/session';
 import type { UploadDraft } from './uploads';
 import { clearProfile, ensureProfileLoaded, hydrateMuted, profileStore } from './stores';
@@ -32,6 +32,15 @@ export type PageDescriptor =
   | { name: 'tag'; tag: string }
   | { name: 'video'; id: string }
   | { name: 'viewer'; videos: Video[]; index: number; title?: string };
+
+interface AuthResult {
+  sessionId: string;
+  email: string;
+  handle: string | null;
+  displayName: string | null;
+  avatar: string | null;
+  bio: string | null;
+}
 
 interface AppContextValue {
   ready: boolean;
@@ -110,21 +119,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [ready, signedIn]);
 
-  // Unread badge poll — signed-in only (guests have no notifications).
+  // Unread badge poll — signed-in only (guests have no notifications), and only while the app is on screen.
   useEffect(() => {
-    if (!ready || !signedIn) {
-      setUnreadCount(0);
-      return;
-    }
-    const refresh = () =>
+    if (!ready || !signedIn) setUnreadCount(0);
+  }, [ready, signedIn]);
+  usePollWhileForeground(
+    () =>
       api
         .getNotifications()
         .then((res) => setUnreadCount(res.unreadCount))
-        .catch(() => {});
-    refresh();
-    const t = setInterval(refresh, NOTIFICATION_POLL_MS);
-    return () => clearInterval(t);
-  }, [ready, signedIn]);
+        .catch(() => {}),
+    NOTIFICATION_POLL_MS,
+    ready && signedIn
+  );
 
   const completeAuth = useCallback((res: AuthResult) => {
     setSessionId(res.sessionId);

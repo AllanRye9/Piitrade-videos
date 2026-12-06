@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Copy, Loader2, XCircle } from 'lucide-react';
@@ -55,7 +56,7 @@ function StatusPanel({ stored, onForget }: { stored: Stored; onForget: () => voi
     api
       .getPartnerApplication(stored.id, stored.token)
       .then((r) => setState((prev) => ({ app: r.application, slug: r.partner?.slug ?? prev?.slug, secret: r.credentials?.postbackSecret ?? prev?.secret })))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load the application'));
+      .catch((e) => setError(errorMessage(e, 'Could not load the application')));
   }, [stored.id, stored.token]);
 
   useEffect(load, [load]);
@@ -131,7 +132,7 @@ export default function PartnersPage() {
       setFreshToken(res.statusToken);
       setCheck(res.check);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit the application');
+      setError(errorMessage(err, 'Could not submit the application'));
       if (err instanceof ApiError && err.code === 'API_CHECK_FAILED') setCheck(err.body?.check ?? null);
     } finally {
       setBusy(false);

@@ -10,6 +10,7 @@ import { pickAvatar } from '../lib/pickers';
 import { useApp, useProfile } from '../state/AppContext';
 import { mutedStore, profileStore, setMuted } from '../state/stores';
 import { colors, radius, space } from '../theme';
+import { errorMessage } from '../lib/errors';
 
 /** Account, profile editing, sound and legal — all in one popup. */
 export default function SettingsSheet() {
@@ -42,7 +43,7 @@ export default function SettingsSheet() {
       setSaved(true);
       setTimeout(() => setSaved(false), 1800);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(errorMessage(e, 'Could not save'));
     } finally {
       setSaving(false);
     }
@@ -57,7 +58,7 @@ export default function SettingsSheet() {
       const res = await api.uploadAvatar(file);
       profileStore.set({ avatar: res.avatar });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update photo');
+      setError(errorMessage(e, 'Could not update photo'));
     } finally {
       setAvatarBusy(false);
     }
@@ -69,7 +70,7 @@ export default function SettingsSheet() {
       await api.deleteAvatar();
       profileStore.set({ avatar: null });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not remove photo');
+      setError(errorMessage(e, 'Could not remove photo'));
     } finally {
       setAvatarBusy(false);
     }
@@ -82,7 +83,7 @@ export default function SettingsSheet() {
       await api.forgotPassword(email);
       setResetSent(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the reset link');
+      setError(errorMessage(e, 'Could not send the reset link'));
     }
   }
 

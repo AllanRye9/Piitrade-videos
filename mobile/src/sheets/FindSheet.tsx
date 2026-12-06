@@ -10,6 +10,7 @@ import { openProduct } from '../lib/products';
 import { openWebLink } from '../lib/links';
 import { useApp } from '../state/AppContext';
 import { colors, radius, space } from '../theme';
+import { errorMessage } from '../lib/errors';
 
 const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 
@@ -53,7 +54,7 @@ export default function FindSheet({ initialQuery, videoId, positionMs }: { initi
       setBrowseUrl(res.browseUrl ?? null);
       setUnavailable((res.shops?.failed ?? []).map((f) => f.name));
     } catch (e) {
-      if (id === requestId.current) setError(e instanceof Error ? e.message : 'Search failed');
+      if (id === requestId.current) setError(errorMessage(e, 'Search failed'));
     } finally {
       if (id === requestId.current) setLoading(false);
     }
@@ -86,9 +87,9 @@ export default function FindSheet({ initialQuery, videoId, positionMs }: { initi
       if (fallback.trim()) {
         setLoading(false);
         void search(fallback);
-        setError(`Couldn’t analyse the picture (${e instanceof Error ? e.message : 'search failed'}) — showing results for “${fallback.trim()}” instead.`);
+        setError(`Couldn’t analyse the picture (${errorMessage(e, 'search failed')}) — showing results for “${fallback.trim()}” instead.`);
       } else {
-        setError(e instanceof Error ? e.message : 'Search failed');
+        setError(errorMessage(e, 'Search failed'));
       }
     } finally {
       if (id === requestId.current) {

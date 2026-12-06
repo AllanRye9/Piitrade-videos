@@ -6,10 +6,9 @@ import Sheet from '../components/Sheet';
 import { Button, ErrorText, Icon, SectionLabel, TextField } from '../components/ui';
 import { useApp } from '../state/AppContext';
 import { colors, radius, space } from '../theme';
+import { errorMessage } from '../lib/errors';
+import { dayTime, shortDay, ugx } from '../lib/format';
 
-const ugx = (n: number) => `UGX ${n.toLocaleString()}`;
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
-const dayTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 
 const STATUS: Record<PromotionStatus, { label: string; color: string }> = {
   pending_review: { label: 'Under review', color: '#F5B041' },
@@ -31,9 +30,9 @@ function nextStep(a: PromotionApplication): string {
     case 'pending_review': return 'We will review it and tell you here.';
     case 'approved': return `Pay ${ugx(a.feeUgx)}${a.pointsCost ? ` or ${a.pointsCost.toLocaleString()} points` : ''} by ${dayTime(a.payBy)}.`;
     case 'rejected': return a.reviewNote || 'It was not approved.';
-    case 'active': return `Live until ${day(a.endsAt)} · ${a.clicks.toLocaleString()} click${a.clicks === 1 ? '' : 's'} so far.`;
+    case 'active': return `Live until ${shortDay(a.endsAt)} · ${a.clicks.toLocaleString()} click${a.clicks === 1 ? '' : 's'} so far.`;
     case 'suspended': return 'Paused by the Piitrade team. The time paused is added back when it resumes.';
-    case 'completed': return `Ran until ${day(a.endsAt)} · ${a.clicks.toLocaleString()} click${a.clicks === 1 ? '' : 's'}.`;
+    case 'completed': return `Ran until ${shortDay(a.endsAt)} · ${a.clicks.toLocaleString()} click${a.clicks === 1 ? '' : 's'}.`;
     case 'lapsed': return 'It was not paid in time. You can apply again.';
     default: return '';
   }
@@ -57,7 +56,7 @@ export default function PromotionsSheet() {
   const [apps, setApps] = useState<PromotionApplication[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const refreshList = useCallback(() => api.listPromotions().then((r) => setApps(r.applications)).catch((e) => setError(e instanceof Error ? e.message : 'Could not load your applications')), []);
+  const refreshList = useCallback(() => api.listPromotions().then((r) => setApps(r.applications)).catch((e) => setError(errorMessage(e, 'Could not load your applications'))), []);
   useEffect(() => {
     api.getPromotionConfig().then(setConfig).catch(() => {});
     refreshList();
@@ -117,7 +116,7 @@ function NewApplication({ config, onDone }: { config: PromotionConfig; onDone: (
       const r = await api.applyForPromotion({ productUrl: url.trim(), title: name.trim(), description: desc.trim(), packageId: pkg });
       onDone(r.application.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send your application');
+      setError(errorMessage(e, 'Could not send your application'));
       setBusy(false);
     }
   }
@@ -157,7 +156,7 @@ function Detail({ id, config }: { id: string; config: PromotionConfig | null }) 
   const [phone, setPhone] = useState('');
   const checking = useRef(false);
 
-  useEffect(() => { api.getPromotion(id).then(setD).catch((e) => setError(e instanceof Error ? e.message : 'Could not load this application')); }, [id]);
+  useEffect(() => { api.getPromotion(id).then(setD).catch((e) => setError(errorMessage(e, 'Could not load this application'))); }, [id]);
 
   const open = d?.payments.find((p) => p.status === 'pending' || p.status === 'initiated');
   const refresh = useCallback(async () => {
@@ -178,7 +177,7 @@ function Detail({ id, config }: { id: string; config: PromotionConfig | null }) 
   async function run(key: string, fn: () => Promise<PromotionDetail>) {
     setBusy(key);
     setError(null);
-    try { setD(await fn()); } catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(null); }
+    try { setD(await fn()); } catch (e) { setError(errorMessage(e, 'Something went wrong')); } finally { setBusy(null); }
   }
 
   if (!d) return error ? <ErrorText>{error}</ErrorText> : <ActivityIndicator color={colors.textMuted} style={{ marginTop: 30 }} />;

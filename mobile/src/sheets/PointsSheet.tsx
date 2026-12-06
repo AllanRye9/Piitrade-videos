@@ -6,14 +6,14 @@ import Sheet from '../components/Sheet';
 import { Button, ErrorText } from '../components/ui';
 import { useApp } from '../state/AppContext';
 import { colors, radius, space } from '../theme';
+import { errorMessage } from '../lib/errors';
+import { formatNumber, shortDay } from '../lib/format';
 
-const fmt = (n: number) => n.toLocaleString();
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 /** Words for one ledger line. Positive = points in, negative = points out. */
 function describe(e: PointEntry): { title: string; detail: string; tone: 'in' | 'out' | 'muted' } {
   if (e.kind === 'earn') {
-    if (e.status === 'pending') return { title: e.note || 'Sale', detail: e.availableAt ? `On hold until ${day(e.availableAt)}` : 'On hold', tone: 'muted' };
+    if (e.status === 'pending') return { title: e.note || 'Sale', detail: e.availableAt ? `On hold until ${shortDay(e.availableAt)}` : 'On hold', tone: 'muted' };
     if (e.status === 'void') return { title: e.note || 'Sale', detail: 'Cancelled (the order was refunded)', tone: 'muted' };
     return { title: e.note || 'Sale', detail: 'Ready to use', tone: 'in' };
   }
@@ -31,7 +31,7 @@ export default function PointsSheet() {
   const [more, setMore] = useState(false);
 
   useEffect(() => {
-    api.getPoints().then(setData).catch((e) => setError(e instanceof Error ? e.message : 'Could not load your points'));
+    api.getPoints().then(setData).catch((e) => setError(errorMessage(e, 'Could not load your points')));
   }, []);
 
   const loadMore = useCallback(async () => {
@@ -41,7 +41,7 @@ export default function PointsSheet() {
       const next = await api.getPoints(data.nextCursor);
       setData({ ...next, entries: [...data.entries, ...next.entries] });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load more');
+      setError(errorMessage(e, 'Could not load more'));
     } finally {
       setMore(false);
     }
@@ -62,14 +62,14 @@ export default function PointsSheet() {
             {!data.enabled && <Text style={styles.paused}>Earning points is paused right now. Points you already have are safe.</Text>}
             <View style={styles.card}>
               <Text style={styles.cardLabel}>YOU CAN USE</Text>
-              <Text style={styles.big}>{fmt(b.available)} <Text style={styles.unit}>{b.available === 1 ? 'point' : 'points'}</Text></Text>
-              {b.pending > 0 && <Text style={styles.sub}>+ {fmt(b.pending)} on hold{data.rules.holdDays > 0 ? ` (usable ${data.rules.holdDays} days after the sale)` : ''}</Text>}
+              <Text style={styles.big}>{formatNumber(b.available)} <Text style={styles.unit}>{b.available === 1 ? 'point' : 'points'}</Text></Text>
+              {b.pending > 0 && <Text style={styles.sub}>+ {formatNumber(b.pending)} on hold{data.rules.holdDays > 0 ? ` (usable ${data.rules.holdDays} days after the sale)` : ''}</Text>}
 
               {threshold > 0 && (
                 <View style={{ gap: 6, marginTop: space.sm }}>
                   <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} /></View>
                   <Text style={styles.sub}>
-                    {data.canRedeem ? `You have reached ${fmt(threshold)} points, so you can use them.` : `${fmt(toGo)} more to reach ${fmt(threshold)}, when you can start using points.`}
+                    {data.canRedeem ? `You have reached ${formatNumber(threshold)} points, so you can use them.` : `${formatNumber(toGo)} more to reach ${formatNumber(threshold)}, when you can start using points.`}
                   </Text>
                 </View>
               )}
@@ -77,13 +77,13 @@ export default function PointsSheet() {
             </View>
 
             <View style={styles.stats}>
-              <View style={styles.stat}><Text style={styles.statNum}>{fmt(b.lifetimeEarned)}</Text><Text style={styles.statLabel}>earned in total</Text></View>
-              <View style={styles.stat}><Text style={styles.statNum}>{fmt(b.lifetimeSpent)}</Text><Text style={styles.statLabel}>used</Text></View>
+              <View style={styles.stat}><Text style={styles.statNum}>{formatNumber(b.lifetimeEarned)}</Text><Text style={styles.statLabel}>earned in total</Text></View>
+              <View style={styles.stat}><Text style={styles.statNum}>{formatNumber(b.lifetimeSpent)}</Text><Text style={styles.statLabel}>used</Text></View>
             </View>
 
             {data.entries.length === 0 ? (
               <Text style={styles.empty}>
-                No points yet. When someone buys from a shop after tapping a product in your video, you earn points — at least {fmt(data.rules.minPointsPerSale)} for every sale.
+                No points yet. When someone buys from a shop after tapping a product in your video, you earn points — at least {formatNumber(data.rules.minPointsPerSale)} for every sale.
               </Text>
             ) : (
               <View style={{ gap: space.sm }}>
@@ -94,10 +94,10 @@ export default function PointsSheet() {
                     <View key={e.id} style={styles.entry}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.entryTitle} numberOfLines={1}>{d.title}</Text>
-                        <Text style={styles.entryDetail} numberOfLines={2}>{[day(e.createdAt), d.detail].filter(Boolean).join(' · ')}</Text>
+                        <Text style={styles.entryDetail} numberOfLines={2}>{[shortDay(e.createdAt), d.detail].filter(Boolean).join(' · ')}</Text>
                       </View>
                       <Text style={[styles.entryPoints, d.tone === 'in' && { color: colors.success }, d.tone === 'out' && { color: colors.danger }, d.tone === 'muted' && { color: colors.textMuted }]}>
-                        {e.points > 0 ? '+' : ''}{fmt(e.points)}
+                        {e.points > 0 ? '+' : ''}{formatNumber(e.points)}
                       </Text>
                     </View>
                   );

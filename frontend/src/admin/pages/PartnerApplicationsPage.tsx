@@ -1,9 +1,10 @@
+import { errorMessage } from '../../lib/errors';
 import { useState } from 'react';
 import { CheckCircle2, Plug, XCircle } from 'lucide-react';
 import { adminApi, PartnerApplicationRecord, SiteTestResult } from '../adminApi';
 import { useAdminAuth } from '../AdminAuthContext';
 import { useFetch } from '../hooks';
-import { Badge, Button, EmptyState, ErrorState, Field, FormModal, Modal, PageHeader, Select, Spinner, Table, Td, Th, fmtDateTime, inputCls, useToast } from '../ui';
+import { Badge, Button, EmptyState, ErrorState, Field, FormModal, PageHeader, Select, Spinner, Table, Td, Th, fmtDateTime, inputCls, useToast } from '../ui';
 
 const TONE = { pending: 'amber', approved: 'green', rejected: 'red' } as const;
 
@@ -21,7 +22,7 @@ function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; 
     try {
       setCheck(await adminApi.recheckPartnerApplication(app.id));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Check failed', 'error');
+      toast(errorMessage(e, 'Check failed'), 'error');
     } finally {
       setChecking(false);
     }
@@ -80,7 +81,7 @@ function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; 
                   toast('Application rejected');
                   onDone();
                 } catch (e) {
-                  toast(e instanceof Error ? e.message : 'Failed', 'error');
+                  toast(errorMessage(e, 'Failed'), 'error');
                 }
               }}
             >

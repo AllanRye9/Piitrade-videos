@@ -1,8 +1,9 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useState } from 'react';
 import { adminApi, PointLedgerEntry, SiteSettings } from '../adminApi';
 import { useAdminAuth } from '../AdminAuthContext';
 import { useDebounced, useFetch } from '../hooks';
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, FormModal, PageHeader, Pagination, SearchInput, Select, Spinner, Table, Td, Th, Toolbar, cx, fmtDateTime, fmtNum, inputCls, useToast } from '../ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, FormModal, PageHeader, Pagination, SearchInput, Select, Spinner, Table, Td, Th, Toolbar, cx, fmtDateTime, fmtNum, inputCls, useToast } from '../ui';
 import { Stat, TabBar } from './rewardsShared';
 
 const KIND: Record<PointLedgerEntry['kind'], string> = { earn: 'Earned from a sale', spend: 'Used for a promotion', refund: 'Returned', reversal: 'Taken back (refund)', adjust: 'Adjusted by admin' };
@@ -40,7 +41,7 @@ function Rules() {
     <form className="space-y-6 max-w-3xl" onSubmit={async (e) => {
       e.preventDefault();
       setSaving(true);
-      try { await adminApi.saveSettings({ rewards: rw, promotions: pr }); toast('Saved'); reload(); } catch (err) { toast(err instanceof Error ? err.message : 'Could not save', 'error'); } finally { setSaving(false); }
+      try { await adminApi.saveSettings({ rewards: rw, promotions: pr }); toast('Saved'); reload(); } catch (err) { toast(errorMessage(err, 'Could not save'), 'error'); } finally { setSaving(false); }
     }}>
       <Card className="p-5 space-y-4">
         <h2 className="text-white font-semibold">How creators earn points</h2>
@@ -150,7 +151,7 @@ function Ledger() {
                   <Td className={cx('tabular-nums font-semibold', e.points < 0 ? 'text-red-300' : 'text-emerald-300')}>{e.points > 0 ? '+' : ''}{e.points}</Td>
                   <Td><Badge tone={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge>{e.status === 'pending' && e.availableAt && <p className="text-white/35 text-xs mt-1">Usable {fmtDateTime(e.availableAt)}</p>}</Td>
                   <Td className="text-right whitespace-nowrap">
-                    {manage && e.kind === 'earn' && e.status === 'pending' && <Button size="sm" onClick={async () => { try { await adminApi.releasePoints(e.id); toast('Released'); reload(); } catch (err) { toast(err instanceof Error ? err.message : 'Could not release', 'error'); } }}>Release now</Button>}
+                    {manage && e.kind === 'earn' && e.status === 'pending' && <Button size="sm" onClick={async () => { try { await adminApi.releasePoints(e.id); toast('Released'); reload(); } catch (err) { toast(errorMessage(err, 'Could not release'), 'error'); } }}>Release now</Button>}
                     {manage && e.kind === 'earn' && e.status !== 'void' && <Button size="sm" variant="danger" className="ml-1.5" onClick={() => { setNote(''); setReverse(e); }}>Take back</Button>}
                   </Td>
                 </tr>

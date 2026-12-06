@@ -1,55 +1,87 @@
-import React from 'react';
-import { FlatList, FlatListProps, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { memo, useCallback, useState } from 'react';
+import type { ReactElement } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { ListRenderItem } from 'react-native';
 import { Image } from 'expo-image';
-import type { Video } from '../types';
+import { Icon } from './ui';
 import { mediaUrl } from '../config';
+import { formatNumber } from '../lib/format';
 import { colors, radius, space } from '../theme';
-import { Icon, formatCount } from './ui';
+import type { Video } from '../types';
 
-const GAP = 6;
+const COLUMNS = 3;
+const GAP = 2;
 
-export default function VideoGrid({
-  videos,
-  onOpen,
-  emptyLabel,
-  ListHeaderComponent,
-  ...rest
-}: {
+interface CellProps {
+  video: Video;
+  index: number;
+  size: number;
+  onPress: (video: Video, index: number) => void;
+}
+
+const GridCell = memo(function GridCell({ video, index, size, onPress }: CellProps) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <Pressable onPress={() => onPress(video, index)} accessibilityRole="button" accessibilityLabel={video.title || 'Video'} style={[styles.cell, { width: size, height: Math.round(size * 1.33) }]}>
+      {video.poster && !failed ? (
+        <Image source={{ uri: mediaUrl(video.poster) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={video.id} transition={120} onError={() => setFailed(true)} />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.noPoster]}>
+          <Icon name="play" size={22} color={colors.textFaint} />
+        </View>
+      )}
+      <View style={styles.badge} pointerEvents="none">
+        <Icon name="heart" size={12} color={colors.text} />
+        <Text style={styles.badgeText}>{formatNumber(video.likes)}</Text>
+      </View>
+    </Pressable>
+  );
+});
+
+interface Props {
   videos: Video[];
-  onOpen: (index: number) => void;
-  emptyLabel: string;
-  ListHeaderComponent?: FlatListProps<Video>['ListHeaderComponent'];
-} & Partial<Omit<FlatListProps<Video>, 'data' | 'renderItem'>>) {
+  onPress: (video: Video, index: number) => void;
+  onEndReached?: () => void;
+  loadingMore?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  header?: ReactElement | null;
+  empty?: ReactElement | null;
+}
+
+/** Thumbnails in a 3-column grid. Cells are memoised and images cached, so scrolling and coming back stay smooth. */
+export default function VideoGrid({ videos, onPress, onEndReached, loadingMore = false, refreshing = false, onRefresh, header = null, empty = null }: Props) {
   const { width } = useWindowDimensions();
-  const size = (width - space.lg * 2 - GAP * 2) / 3;
+  const size = Math.floor((width - GAP * (COLUMNS - 1)) / COLUMNS);
+  const renderItem = useCallback<ListRenderItem<Video>>(({ item, index }) => <GridCell video={item} index={index} size={size} onPress={onPress} />, [size, onPress]);
+
   return (
     <FlatList
-      {...rest}
       data={videos}
-      numColumns={3}
       keyExtractor={(v) => v.id}
-      columnWrapperStyle={{ gap: GAP, paddingHorizontal: space.lg }}
-      contentContainerStyle={{ gap: GAP, paddingBottom: space.xxl }}
-      ListHeaderComponent={ListHeaderComponent}
-      ListEmptyComponent={<Text style={styles.empty}>{emptyLabel}</Text>}
-      renderItem={({ item, index }) => (
-        <Pressable onPress={() => onOpen(index)} style={{ width: size, height: size * 1.6 }} accessibilityRole="button" accessibilityLabel={item.title || 'Video'}>
-          <View style={styles.thumb}>
-            {item.poster ? <Image source={{ uri: mediaUrl(item.poster) }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Icon name="play" size={26} color={colors.textFaint} />}
-            <View style={styles.meta}>
-              <Icon name="heart" size={11} color="#fff" />
-              <Text style={styles.metaText}>{formatCount(item.likes)}</Text>
-            </View>
-          </View>
-        </Pressable>
-      )}
+      renderItem={renderItem}
+      numColumns={COLUMNS}
+      columnWrapperStyle={styles.row}
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
+      ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.textMuted} style={styles.footer} /> : null}
+      onEndReached={onEndReached}
+      onEndReachedThreshold={1.5}
+      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} /> : undefined}
+      initialNumToRender={12}
+      maxToRenderPerBatch={12}
+      windowSize={7}
+      removeClippedSubviews
+      keyboardShouldPersistTaps="handled"
     />
   );
 }
 
 const styles = StyleSheet.create({
-  thumb: { flex: 1, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
-  meta: { position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  metaText: { color: '#fff', fontSize: 11, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3 },
-  empty: { color: colors.textFaint, textAlign: 'center', marginTop: 40, paddingHorizontal: space.xl },
+  row: { gap: GAP, marginBottom: GAP },
+  cell: { backgroundColor: colors.surface, overflow: 'hidden' },
+  noPoster: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  badge: { position: 'absolute', left: space.sm, bottom: space.sm, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  badgeText: { color: colors.text, fontSize: 11, fontWeight: '700' },
+  footer: { paddingVertical: space.lg },
 });

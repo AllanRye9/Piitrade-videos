@@ -1,13 +1,16 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Heart, X } from 'lucide-react';
 import { api, isSignedIn, requestSignIn } from '../../../lib/api';
-import { normalizeComments } from '../../../lib/safeData';
-import type { Comment } from '../../../lib/types';
-import { ago, compact } from './format';
-import { useScopedLoad } from './hooks/useScopedLoad';
-import RetryMessage from './RetryMessage';
-import { errMsg, isSignInRequired } from './utils';
+import { errorMessage } from '../../../lib/errors';
+import { compactCount, timeAgo } from '../../../lib/format';
+import { normalizeComments } from '../../../lib/normalize';
+import type { Comment, Video } from '../../../lib/types';
+import { isSignInRequired } from './helpers';
+import { useVideoData } from './useVideoData';
+
+const MAX_COMMENT_LENGTH = 500;
+const SHOW_DATE_AFTER_DAYS = 30;
 
 function CommentRow({ c, onLike, onReply, children }: { c: Comment; onLike: () => void; onReply?: () => void; children?: ReactNode }) {
   const initial = (c.author.trim()[0] ?? '?').toUpperCase();
@@ -21,7 +24,7 @@ function CommentRow({ c, onLike, onReply, children }: { c: Comment; onLike: () =
           <p className="text-sm font-semibold text-white/80 truncate">{c.author}</p>
           <p className="text-[15px] text-white break-words whitespace-pre-wrap">{c.text}</p>
           <div className="mt-1 flex items-center gap-4 text-xs text-white/50">
-            <span>{ago(c.createdAt)}</span>
+            <span>{timeAgo(c.createdAt, SHOW_DATE_AFTER_DAYS)}</span>
             {onReply && (
               <button type="button" onClick={onReply} className="font-semibold hover:text-white">
                 Reply
@@ -31,7 +34,7 @@ function CommentRow({ c, onLike, onReply, children }: { c: Comment; onLike: () =
         </div>
         <button type="button" onClick={onLike} aria-label={c.liked ? 'Unlike comment' : 'Like comment'} aria-pressed={c.liked} className="shrink-0 flex flex-col items-center gap-0.5 text-xs text-white/50 hover:text-white">
           <Heart size={16} className={c.liked ? 'text-[#fe2c55]' : undefined} fill={c.liked ? 'currentColor' : 'none'} />
-          {c.likes > 0 && <span>{compact(c.likes)}</span>}
+          {c.likes > 0 && <span>{compactCount(c.likes)}</span>}
         </button>
       </div>
       {children}
@@ -39,34 +42,25 @@ function CommentRow({ c, onLike, onReply, children }: { c: Comment; onLike: () =
   );
 }
 
-interface Props {
-  videoId: string;
-  /** The video's current comment count, used when the server does not return a new one after posting. */
-  commentCount: number;
-  active: boolean;
-  onCountChange: (videoId: string, count: number) => void;
-}
-
-function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) {
+/** The "Comments" tab: the list, replies on demand, likes, and a box to comment or reply. */
+export default function CommentsPanel({ video, active, onCountChange }: { video: Video; active: boolean; onCountChange: (n: number) => void }) {
+  const { value: items, error: loadError, retry, update } = useVideoData(video.id, active, () => api.getComments(video.id).then((r) => r.comments), 'Could not load comments.');
   const [text, setText] = useState('');
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [replies, setReplies] = useState<Record<string, Comment[]>>({});
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const countRef = useRef(commentCount);
-  countRef.current = commentCount;
+  const countRef = useRef(video.comments);
+  countRef.current = video.comments;
 
   useEffect(() => {
     setReplyTo(null);
     setPostError(null);
     setText('');
-  }, [videoId]);
+  }, [video.id]);
 
-  const load = useCallback(() => api.getComments(videoId).then((r) => r.comments), [videoId]);
-  const { value: items, error: loadError, retry, update } = useScopedLoad(videoId, active, load, 'Could not load comments.');
-
-  /** Applies `fn` to comment `id` wherever it is shown (top level or inside replies). */
+  /** Changes one comment wherever it is shown (the list or under its parent). */
   const patchComment = (id: string, fn: (c: Comment) => Comment) => {
     update((list) => list.map((c) => (c.id === id ? fn(c) : c)));
     setReplies((m) => {
@@ -79,10 +73,10 @@ function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) 
   const like = async (c: Comment) => {
     if (!isSignedIn()) return requestSignIn();
     try {
-      const r = await api.likeComment(videoId, c.id);
+      const r = await api.likeComment(video.id, c.id);
       if (r && typeof r.liked === 'boolean') patchComment(c.id, (x) => ({ ...x, liked: r.liked, likes: Number.isFinite(r.likes) ? r.likes : x.likes }));
     } catch (e) {
-      if (!isSignInRequired(e)) setPostError(errMsg(e, 'Could not update that like.'));
+      if (!isSignInRequired(e)) setPostError(errorMessage(e, 'Could not update that like.'));
     }
   };
 
@@ -91,11 +85,11 @@ function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) 
     setOpen((o) => ({ ...o, [c.id]: !isOpen }));
     if (isOpen || replies[c.id]) return;
     try {
-      const r = await api.getReplies(videoId, c.id);
+      const r = await api.getReplies(video.id, c.id);
       setReplies((m) => ({ ...m, [c.id]: r.replies }));
     } catch (e) {
       setOpen((o) => ({ ...o, [c.id]: false }));
-      setPostError(errMsg(e, 'Could not load replies.'));
+      setPostError(errorMessage(e, 'Could not load replies.'));
     }
   };
 
@@ -107,7 +101,7 @@ function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) 
     setPosting(true);
     setPostError(null);
     try {
-      const r = await api.postComment(videoId, body, undefined, parent?.id);
+      const r = await api.postComment(video.id, body, undefined, parent?.id);
       const created = normalizeComments([r?.comment])[0];
       if (parent) {
         if (created) {
@@ -118,11 +112,11 @@ function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) 
       } else if (created) {
         update((list) => [created, ...list.filter((c) => c.id !== created.id)]);
       }
-      onCountChange(videoId, r && typeof r.comments === 'number' && Number.isFinite(r.comments) ? r.comments : countRef.current + 1);
+      onCountChange(r && typeof r.comments === 'number' && Number.isFinite(r.comments) ? r.comments : countRef.current + 1);
       setText('');
       setReplyTo(null);
     } catch (e) {
-      if (!isSignInRequired(e)) setPostError(errMsg(e, 'Could not post your comment.'));
+      if (!isSignInRequired(e)) setPostError(errorMessage(e, 'Could not post your comment.'));
     } finally {
       setPosting(false);
     }
@@ -132,7 +126,12 @@ function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) 
     <div className="flex flex-col h-full min-h-0">
       <div className="flex-1 overflow-y-auto px-6">
         {loadError && !items ? (
-          <RetryMessage message={loadError} onRetry={retry} />
+          <div className="py-16 text-center text-sm text-white/60">
+            <p>{loadError}</p>
+            <button type="button" onClick={retry} className="mt-3 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold">
+              Try again
+            </button>
+          </div>
         ) : !items ? (
           <p className="py-16 text-center text-sm text-white/50" aria-busy="true">
             Loading comments…
@@ -183,7 +182,7 @@ function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) 
                 void post();
               }
             }}
-            maxLength={500}
+            maxLength={MAX_COMMENT_LENGTH}
             placeholder={isSignedIn() ? 'Add a comment…' : 'Log in to comment'}
             aria-label="Add a comment"
             className="flex-1 min-w-0 rounded-lg bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/40 outline-none focus:bg-white/15"
@@ -196,5 +195,3 @@ function CommentsPanel({ videoId, commentCount, active, onCountChange }: Props) 
     </div>
   );
 }
-
-export default memo(CommentsPanel);

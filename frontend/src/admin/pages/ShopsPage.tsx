@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useState } from 'react';
 import { CheckCircle2, Copy, KeyRound, Pencil, Plug, Plus, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { adminApi, SiteRecord, SiteTestResult } from '../adminApi';
@@ -134,7 +135,7 @@ export default function ShopsPage() {
       const r = await adminApi.revealSiteSecret(s.id);
       setSecret({ name: s.name, slug: s.slug, value: r.postbackSecret });
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Failed', 'error');
+      toast(errorMessage(e, 'Failed'), 'error');
     }
   }
 

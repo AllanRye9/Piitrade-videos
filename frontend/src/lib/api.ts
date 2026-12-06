@@ -3,12 +3,10 @@ import type {
   Comment,
   MarketplaceSearchResponse,
   AccountSummary,
-  AppNotification,
-  TrendingHashtag, SavedItem, ProductPin, ProductSuggestion, SiteInfo,
-  PartnerApplicationForm, PartnerApplicationStatus, PartnerApiCheck, SiteConfig, FrameSearchResponse
+  ProductPin,
+  PartnerApplicationForm, PartnerApplicationStatus, PartnerApiCheck, SiteConfig
 } from './types';
 import { API_BASE } from './config';
-import { getSessionId } from './session';
 import {
   normalizeAccounts,
   normalizeComments,
@@ -23,10 +21,120 @@ import {
   normalizeSuggestions,
   normalizeVideo,
   normalizeVideos,
-} from './safeData';
+  pluck,
+  shape,
+} from './normalize';
 
-// Session, account and admin-token helpers moved to ./session; re-exported so existing imports keep working.
-export { getAccountEmail, setAccountEmail, isSignedIn, getSessionId, setSessionId, resetSessionId, getAdminToken, setAdminToken } from './session';
+/**
+ * Browser storage can throw (Safari private mode, storage blocked by a setting, quota full). These helpers fall back to
+ * memory for the life of the page, so a request or a render never fails just because storage is unavailable.
+ */
+const memoryStore = new Map<string, string>();
+function readKey(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return memoryStore.get(key) ?? null;
+  }
+}
+function writeKey(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    if (value === null) memoryStore.delete(key);
+    else memoryStore.set(key, value);
+  }
+}
+
+const SESSION_KEY = 'piitrade_session_id';
+const ADMIN_TOKEN_KEY = 'piitrade_admin_token';
+const ACCOUNT_EMAIL_KEY = 'piitrade_account_email';
+
+/** The signed-up email for this session, if any — purely a local UI
+ *  flag ("Signed in as …" vs "Sign up / Log in" in Settings); the
+ *  server never reads this back, only X-Session-Id. */
+export function getAccountEmail(): string | null {
+  return readKey(ACCOUNT_EMAIL_KEY);
+}
+
+export function setAccountEmail(email: string | null) {
+  writeKey(ACCOUNT_EMAIL_KEY, email || null);
+}
+
+/**
+ * `crypto.randomUUID()` is only available in secure contexts (HTTPS)
+ * on fairly recent browsers (Safari 15.4+, Chrome/Edge 92+, Firefox
+ * 95+) — older engines, and plain-HTTP local/LAN testing, don't have
+ * it. This falls back to `crypto.getRandomValues` (near-universal),
+ * and finally to `Math.random` so the app still works end-to-end
+ * everywhere rather than throwing on session creation.
+ */
+function generateUUID(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function getSessionId(): string {
+  let id = readKey(SESSION_KEY);
+  if (!id) {
+    id = generateUUID();
+    writeKey(SESSION_KEY, id);
+  }
+  return id;
+}
+
+/**
+ * Adopts `id` as this browser's X-Session-Id from now on — used after
+ * a successful login (see api.login below), where the server returns
+ * the CANONICAL sessionId for that account (the one its videos/handle
+ * are actually attached to), which is usually not the id this browser
+ * had been using. Every other request already just reads whatever's
+ * in SESSION_KEY, so nothing else needs to change for the switch to
+ * take effect.
+ */
+/**
+ * Starts a brand-new, unlinked anonymous session — used by sign-out
+ * (see ProfileSettings) so a signed-out browser genuinely stops being
+ * the previous account's identity. This matters more than it sounds:
+ * without it, X-Session-Id keeps pointing at the account's canonical,
+ * already-userId-linked SessionProfile even after "signing out" — and
+ * signing up again from that same browser would silently re-point
+ * that SAME SessionProfile (with its existing handle and videos) onto
+ * the new account, since SessionProfile.userId is a plain update keyed
+ * on sessionId. Generating a fresh id here is what actually severs
+ * that link.
+ */
+export function resetSessionId(): string {
+  const id = generateUUID();
+  writeKey(SESSION_KEY, id);
+  return id;
+}
+
+export function setSessionId(id: string) {
+  writeKey(SESSION_KEY, id);
+}
+
+export function getAdminToken(): string | null {
+  return readKey(ADMIN_TOKEN_KEY);
+}
+
+export function setAdminToken(token: string | null) {
+  writeKey(ADMIN_TOKEN_KEY, token || null);
+}
 
 /** An error from the backend, carrying its machine-readable `code` when it
  *  sent one (e.g. VIDEO_TOO_LONG, which opens the trim editor) and the
@@ -59,6 +167,10 @@ export function requestSignIn() {
   window.dispatchEvent(new Event(SIGN_IN_REQUIRED_EVENT));
 }
 
+export function isSignedIn(): boolean {
+  return !!getAccountEmail();
+}
+
 /** An audio file that replaces a video's sound. Volumes are 0–1. */
 export interface AudioUpload {
   file: File;
@@ -75,7 +187,22 @@ export interface TrimRange {
   end: number;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+/** Plain GETs currently on the wire, so two parts of a page asking for the same thing at once cost one request. */
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const shareable = (options.method ?? 'GET').toUpperCase() === 'GET' && !options.body && !options.headers && !options.signal;
+  if (!shareable) return send<T>(path, options);
+  // Keyed by session as well, so a request made after signing in never reuses one made before.
+  const key = `${getSessionId()} ${path}`;
+  const pending = inFlightGets.get(key);
+  if (pending) return pending as Promise<T>;
+  const promise = send<T>(path, options).finally(() => inFlightGets.delete(key));
+  inFlightGets.set(key, promise);
+  return promise;
+}
+
+async function send<T>(path: string, options: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
@@ -94,54 +221,44 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return res.json();
 }
 
-/** A JSON request body with the right header. */
-const json = (method: 'POST' | 'PUT', body: unknown): RequestInit => ({
+/** Request options for a JSON body. */
+const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 });
 
-/** `?cursor=…` for a paged list, or nothing for the first page. */
-const cursorQuery = (cursor?: string | null): string => (cursor ? `?cursor=${encodeURIComponent(cursor)}` : '');
+/** `path` with the paging cursor appended when there is one. */
+const withCursor = (path: string, cursor?: string | null): string => (cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path);
 
-/** Logs how long a search took and what it matched (kept from the original console output); rethrows failures. */
-async function loggedSearch(label: string, run: () => Promise<MarketplaceSearchResponse>, describe: (res: MarketplaceSearchResponse) => string): Promise<MarketplaceSearchResponse> {
-  const startedAt = Date.now();
-  try {
-    const res = await run();
-    console.log(`[${label}] got ${res.results.length} result(s) in ${Date.now() - startedAt}ms${describe(res)}`);
-    return res;
-  } catch (err) {
-    console.error(`[${label}] failed after ${Date.now() - startedAt}ms:`, err instanceof Error ? err.message : err);
-    throw err;
-  }
-}
+// What each list endpoint is allowed to hand to the screens (see lib/normalize).
+const videoList = shape({ videos: normalizeVideos });
+const videoPage = shape({ videos: normalizeVideos, nextCursor: normalizeCursor });
+const hashtagList = shape({ hashtags: normalizeHashtags });
+const commentList = shape({ comments: normalizeComments });
+const replyList = shape({ replies: normalizeComments });
+const accountList = shape({ accounts: normalizeAccounts });
+const savedItemList = shape({ items: normalizeSavedItems });
+const siteList = shape({ sites: normalizeSites });
+const pinList = shape({ products: normalizePins });
+const suggestionList = shape({ suggestions: normalizeSuggestions });
 
 export const api = {
-  // Lists are normalised (lib/safeData.ts): always arrays of complete rows, so a partial or malformed row from the
-  // server can never crash the feed, Trending, New videos, search, a hashtag page or a profile.
-  listVideos: (cursor?: string | null) =>
-    request<{ videos?: unknown; nextCursor?: unknown } | undefined>(`/api/videos${cursorQuery(cursor)}`).then(
-      (r): { videos: Video[]; nextCursor: string | null } => ({ videos: normalizeVideos(r?.videos), nextCursor: normalizeCursor(r?.nextCursor) })
-    ),
+  // Responses are normalised (lib/normalize): lists are always arrays of complete rows, so a partial or malformed row
+  // from the server can never crash the feed, Trending, New videos, search, a hashtag page or a profile.
+  listVideos: (cursor?: string | null) => request<unknown>(withCursor('/api/videos', cursor)).then(videoPage),
 
-  getTrendingVideos: () =>
-    request<{ videos?: unknown } | undefined>('/api/videos/trending').then((r): { videos: Video[] } => ({ videos: normalizeVideos(r?.videos) })),
+  getTrendingVideos: () => request<unknown>('/api/videos/trending').then(videoList),
 
-  searchVideos: (q: string) =>
-    request<{ videos?: unknown } | undefined>(`/api/videos/search?q=${encodeURIComponent(q)}`).then((r): { videos: Video[] } => ({ videos: normalizeVideos(r?.videos) })),
+  searchVideos: (q: string) => request<unknown>(`/api/videos/search?q=${encodeURIComponent(q)}`).then(videoList),
 
   getHashtagVideos: (tag: string, cursor?: string | null) =>
-    request<{ tag?: unknown; videos?: unknown; nextCursor?: unknown } | undefined>(
-      `/api/videos/hashtag/${encodeURIComponent(tag)}${cursorQuery(cursor)}`
-    ).then((r): { tag: string; videos: Video[]; nextCursor: string | null } => ({
-      tag: typeof r?.tag === 'string' && r.tag ? r.tag : tag,
-      videos: normalizeVideos(r?.videos),
-      nextCursor: normalizeCursor(r?.nextCursor),
-    })),
+    request<unknown>(withCursor(`/api/videos/hashtag/${encodeURIComponent(tag)}`, cursor)).then((r) => {
+      const echoed = pluck(r, 'tag');
+      return { ...videoPage(r), tag: typeof echoed === 'string' && echoed ? echoed : tag };
+    }),
 
-  getTrendingHashtags: () =>
-    request<{ hashtags?: unknown } | undefined>('/api/videos/hashtags/trending').then((r): { hashtags: TrendingHashtag[] } => ({ hashtags: normalizeHashtags(r?.hashtags) })),
+  getTrendingHashtags: () => request<unknown>('/api/videos/hashtags/trending').then(hashtagList),
 
   reportVideo: (id: string, reason: 'spam' | 'inappropriate' | 'copyright' | 'other') =>
     request<{ reported: boolean }>(`/api/videos/${id}/report`, json('POST', { reason })),
@@ -149,8 +266,8 @@ export const api = {
   shareVideo: (id: string) => request<{ shares: number }>(`/api/videos/${id}/share`, { method: 'POST' }),
 
   getVideo: (id: string) =>
-    request<{ video?: unknown } | undefined>(`/api/videos/${id}`).then((r): { video: Video } => {
-      const video = normalizeVideo(r?.video);
+    request<unknown>(`/api/videos/${id}`).then((r): { video: Video } => {
+      const video = normalizeVideo(pluck(r, 'video'));
       if (!video) throw new ApiError('This video is not available.');
       return { video };
     }),
@@ -161,13 +278,13 @@ export const api = {
   /** Saves a pinned product to the viewer's list. Idempotent; works for guests (no sign-in prompt). */
   saveProduct: (videoId: string, productId: string) =>
     request<{ saved: boolean; id: string; count: number }>('/api/saved-items', json('POST', { videoId, productId })),
-  getSavedItems: () => request<{ items?: unknown } | undefined>('/api/saved-items').then((r): { items: SavedItem[] } => ({ items: normalizeSavedItems(r?.items) })),
+  getSavedItems: () => request<unknown>('/api/saved-items').then(savedItemList),
   deleteSavedItem: (id: string) => request<void>(`/api/saved-items/${id}`, { method: 'DELETE' }),
   /** Batched viewing analytics (watch time, tag impressions). Best-effort; see analytics.ts. */
   sendEvents: (events: unknown[]) =>
-    request<{ accepted: number }>('/api/events', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ events }) }),
+    request<{ accepted: number }>('/api/events', { ...json('POST', { events }), keepalive: true }),
   getConfig: () => request<SiteConfig>('/api/config'),
-  getSites: () => request<{ sites?: unknown } | undefined>('/api/marketplace/sites').then((r): { sites: SiteInfo[] } => ({ sites: normalizeSites(r?.sites) })),
+  getSites: () => request<unknown>('/api/marketplace/sites').then(siteList),
 
   // Partner onboarding — see backend/src/routes/partners.ts and docs/PARTNERS.md. Public; no account needed.
   applyAsPartner: (form: PartnerApplicationForm) =>
@@ -178,13 +295,10 @@ export const api = {
       { headers: { 'X-Application-Token': token } }
     ),
   getMyProducts: (videoId: string) =>
-    request<{ products?: unknown } | undefined>(`/api/videos/${videoId}/products`).then((r): { products: ProductPin[] } => ({ products: normalizePins(r?.products) })),
+    request<unknown>(`/api/videos/${videoId}/products`).then(pinList),
   setProducts: (videoId: string, products: ProductPin[]) =>
     request<{ products: unknown[] }>(`/api/videos/${videoId}/products`, json('PUT', { products })),
-  suggestProducts: (videoId: string) =>
-    request<{ suggestions?: unknown } | undefined>(`/api/videos/${videoId}/suggest-products`, { method: 'POST' }).then(
-      (r): { suggestions: ProductSuggestion[] } => ({ suggestions: normalizeSuggestions(r?.suggestions) })
-    ),
+  suggestProducts: (videoId: string) => request<unknown>(`/api/videos/${videoId}/suggest-products`, { method: 'POST' }).then(suggestionList),
 
   uploadVideo: (file: File, title: string, description: string, onProgress?: (pct: number) => void, trim?: TrimRange | null, audio?: AudioUpload | null, products?: ProductPin[], edits?: Record<string, unknown> | null) => {
     return new Promise<{ video: Video }>((resolve, reject) => {
@@ -235,10 +349,8 @@ export const api = {
   favorite: (id: string) => request<{ favorited: boolean }>(`/api/videos/${id}/favorite`, { method: 'POST' }),
   save: (id: string) => request<{ saved: boolean }>(`/api/videos/${id}/save`, { method: 'POST' }),
 
-  getComments: (id: string) =>
-    request<{ comments?: unknown } | undefined>(`/api/videos/${id}/comments`).then((r): { comments: Comment[] } => ({ comments: normalizeComments(r?.comments) })),
-  getReplies: (id: string, commentId: string) =>
-    request<{ replies?: unknown } | undefined>(`/api/videos/${id}/comments/${commentId}/replies`).then((r): { replies: Comment[] } => ({ replies: normalizeComments(r?.replies) })),
+  getComments: (id: string) => request<unknown>(`/api/videos/${id}/comments`).then(commentList),
+  getReplies: (id: string, commentId: string) => request<unknown>(`/api/videos/${id}/comments/${commentId}/replies`).then(replyList),
   likeComment: (id: string, commentId: string) =>
     request<{ liked: boolean; likes: number }>(`/api/videos/${id}/comments/${commentId}/like`, { method: 'POST' }),
   postComment: (id: string, text: string, author?: string, parentId?: string) =>
@@ -248,29 +360,49 @@ export const api = {
     const form = new FormData();
     form.append('image', imageBlob, 'crop.jpg');
     console.log(`[VisualSearch] POST /api/visual-search — sending ${imageBlob.size} byte ${imageBlob.type || 'image/jpeg'} selection`);
-    return loggedSearch(
-      'VisualSearch',
-      () => request<unknown>('/api/visual-search', { method: 'POST', body: form }).then(normalizeMarketplaceResponse),
-      (res) =>
-        (res.identification ? ` — identified as "${res.identification}"` : ' — local catalog match (no AI identification)') +
-        (res.matchedQuery && res.matchedQuery !== res.identification ? ` — matched via shortened query "${res.matchedQuery}"` : '')
-    );
+    const startedAt = Date.now();
+    return request<unknown>('/api/visual-search', {
+      method: 'POST',
+      body: form,
+    })
+      .then((raw): MarketplaceSearchResponse => {
+        const res = normalizeMarketplaceResponse(raw);
+        console.log(
+          `[VisualSearch] got ${res.results.length} result(s) in ${Date.now() - startedAt}ms` +
+            (res.identification ? ` — identified as "${res.identification}"` : ' — local catalog match (no AI identification)') +
+            (res.matchedQuery && res.matchedQuery !== res.identification ? ` — matched via shortened query "${res.matchedQuery}"` : '')
+        );
+        return res;
+      })
+      .catch((err) => {
+        console.error(`[VisualSearch] failed after ${Date.now() - startedAt}ms:`, err instanceof Error ? err.message : err);
+        throw err;
+      });
   },
 
   /** Screenshot search: the server cuts the frame at `atMs` out of the stored video, has the AI read it and, if needed, tries nearby frames. */
   frameSearch: (videoId: string, atMs: number, region?: { x: number; y: number; w: number; h: number } | null) =>
-    request<unknown>('/api/frame-search', json('POST', { videoId, atMs: Math.max(0, Math.round(Number.isFinite(atMs) ? atMs : 0)), ...(region ? { region } : {}) })).then((r): FrameSearchResponse => normalizeFrameResponse(r)),
+    request<unknown>('/api/frame-search', json('POST', { videoId, atMs: Math.max(0, Math.round(Number.isFinite(atMs) ? atMs : 0)), ...(region ? { region } : {}) })).then(normalizeFrameResponse),
 
   // Manual, user-typed search — independent of the AI-identify pipeline.
   // Lets a viewer type their own words and verify directly whether the
   // marketplace carries something (or refine a poor AI identification).
   marketplaceSearch: (query: string) => {
     console.log(`[MarketplaceSearch] GET /api/marketplace/search?q=${query}`);
-    return loggedSearch(
-      'MarketplaceSearch',
-      () => request<unknown>(`/api/marketplace/search?q=${encodeURIComponent(query)}`).then(normalizeMarketplaceResponse),
-      (res) => (res.matchedQuery && res.matchedQuery !== query ? ` — matched via shortened query "${res.matchedQuery}"` : '')
-    );
+    const startedAt = Date.now();
+    return request<unknown>(`/api/marketplace/search?q=${encodeURIComponent(query)}`)
+      .then((raw): MarketplaceSearchResponse => {
+        const res = normalizeMarketplaceResponse(raw);
+        console.log(
+          `[MarketplaceSearch] got ${res.results.length} result(s) in ${Date.now() - startedAt}ms` +
+            (res.matchedQuery && res.matchedQuery !== query ? ` — matched via shortened query "${res.matchedQuery}"` : '')
+        );
+        return res;
+      })
+      .catch((err) => {
+        console.error(`[MarketplaceSearch] failed after ${Date.now() - startedAt}ms:`, err instanceof Error ? err.message : err);
+        throw err;
+      });
   },
 
   getProfile: () =>
@@ -291,8 +423,7 @@ export const api = {
   deleteAvatar: () => request<void>('/api/profile/avatar', { method: 'DELETE' }),
 
   // Public account discovery — see backend/src/routes/accounts.ts.
-  discoverAccounts: (q?: string) =>
-    request<{ accounts?: unknown } | undefined>(`/api/accounts${q ? `?q=${encodeURIComponent(q)}` : ''}`).then((r): { accounts: AccountSummary[] } => ({ accounts: normalizeAccounts(r?.accounts) })),
+  discoverAccounts: (q?: string) => request<unknown>(`/api/accounts${q ? `?q=${encodeURIComponent(q)}` : ''}`).then(accountList),
 
   getAccount: (handle: string) =>
     request<{ account?: AccountSummary; videos?: unknown } | undefined>(`/api/accounts/${encodeURIComponent(handle)}`).then((r): { account: AccountSummary; videos: Video[] } => {
@@ -303,10 +434,7 @@ export const api = {
   followAccount: (handle: string) =>
     request<{ following: boolean; followersCount: number }>(`/api/accounts/${encodeURIComponent(handle)}/follow`, { method: 'POST' }),
 
-  getNotifications: (cursor?: string | null) =>
-    request<unknown>(`/api/notifications${cursorQuery(cursor)}`).then(
-      (r): { notifications: AppNotification[]; nextCursor: string | null; unreadCount: number } => normalizeNotifications(r)
-    ),
+  getNotifications: (cursor?: string | null) => request<unknown>(withCursor('/api/notifications', cursor)).then(normalizeNotifications),
 
   markNotificationsRead: () => request<{ ok: boolean }>('/api/notifications/read-all', { method: 'POST' }),
 

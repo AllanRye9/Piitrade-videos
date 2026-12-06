@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useState } from 'react';
 import { adminApi, PromotionApplicationRecord, PromotionPackage, PromotionStatus } from '../adminApi';
 import { useAdminAuth } from '../AdminAuthContext';
@@ -128,7 +129,7 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
               <div className="flex flex-wrap items-center justify-between gap-3 mt-2">
                 <label className="flex items-center gap-2 text-sm text-white/70"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Also send this to the applicant</label>
                 <Button disabled={!noteText.trim()} onClick={async () => {
-                  try { await adminApi.notePromotion(app.id, noteText.trim(), visible); setNoteText(''); toast('Note added'); reload(); } catch (e) { toast(e instanceof Error ? e.message : 'Could not add note', 'error'); }
+                  try { await adminApi.notePromotion(app.id, noteText.trim(), visible); setNoteText(''); toast('Note added'); reload(); } catch (e) { toast(errorMessage(e, 'Could not add note'), 'error'); }
                 }}>Add note</Button>
               </div>
             </Section>

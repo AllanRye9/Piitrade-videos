@@ -1,3 +1,5 @@
+import { timeAgo } from '../../lib/format';
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { AppNotification } from '../../lib/types';
@@ -12,17 +14,6 @@ interface Props {
    *  (App.tsx) can zero out the bell badge immediately rather than
    *  waiting for the next poll. */
   onRead: () => void;
-}
-
-function timeAgo(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (!Number.isFinite(seconds)) return '';
-  if (seconds < 60) return 'just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
 }
 
 function NotificationRow({ n }: { n: AppNotification }) {
@@ -74,7 +65,7 @@ export default function NotificationsPanel({ onClose, onRead }: Props) {
     api
       .getNotifications()
       .then((res) => setNotifications(res.notifications))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load notifications'))
+      .catch((err) => setError(errorMessage(err, 'Could not load notifications')))
       .finally(() => setLoading(false));
 
     // Opening the panel is the "seen it" signal — matches how most

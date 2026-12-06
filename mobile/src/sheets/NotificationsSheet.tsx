@@ -6,16 +6,8 @@ import Sheet from '../components/Sheet';
 import { Avatar, Icon } from '../components/ui';
 import { useApp } from '../state/AppContext';
 import { colors, space } from '../theme';
-
-function ago(iso: string): string {
-  const t = new Date(iso).getTime();
-  if (!Number.isFinite(t)) return '';
-  const s = Math.max(1, Math.floor((Date.now() - t) / 1000));
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  return `${Math.floor(s / 86400)}d`;
-}
+import { errorMessage } from '../lib/errors';
+import { timeAgo } from '../lib/format';
 
 export default function NotificationsSheet() {
   const { closeSheet, openSheet, setUnreadCount, pushPage } = useApp();
@@ -30,7 +22,7 @@ export default function NotificationsSheet() {
         setItems(res.notifications);
         if (res.unreadCount > 0) api.markNotificationsRead().then(() => setUnreadCount(0)).catch(() => {});
       })
-      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load notifications'))
+      .catch((e) => setError(errorMessage(e, 'Could not load notifications')))
       .finally(() => setLoading(false));
   }, [setUnreadCount]);
 
@@ -55,7 +47,7 @@ export default function NotificationsSheet() {
                 >
                   <View style={styles.systemIcon}><Icon name={item.type === 'points' ? 'ribbon-outline' : 'megaphone-outline'} size={20} /></View>
                   <View style={{ flex: 1 }}><Text style={styles.text}>{item.commentText}</Text></View>
-                  <Text style={styles.time}>{ago(item.createdAt)}</Text>
+                  <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
                 </Pressable>
               );
             }
@@ -80,7 +72,7 @@ export default function NotificationsSheet() {
                     </Text>
                   ) : null}
                 </View>
-                <Text style={styles.time}>{ago(item.createdAt)}</Text>
+                <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
               </Pressable>
             );
           }}

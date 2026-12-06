@@ -8,6 +8,7 @@ import { ErrorText, Icon } from '../components/ui';
 import { clock } from '../lib/products';
 import { useApp } from '../state/AppContext';
 import { colors, radius, space } from '../theme';
+import { errorMessage } from '../lib/errors';
 
 const MAX_PINS = 8;
 const STEP_MS = 1000;
@@ -57,7 +58,7 @@ export default function ProductsSheet({ video }: { video: Video }) {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    api.getMyProducts(video.id).then((r) => setPins(r.products)).catch((e) => { setPins([]); setError(e instanceof Error ? e.message : 'Could not load products'); });
+    api.getMyProducts(video.id).then((r) => setPins(r.products)).catch((e) => { setPins([]); setError(errorMessage(e, 'Could not load products')); });
     api.getSites().then((r) => setSites(r.sites)).catch(() => {});
   }, [video.id]);
 
@@ -92,7 +93,7 @@ export default function ProductsSheet({ video }: { video: Video }) {
       setSuggestions(r.suggestions);
       if (r.suggestions.length === 0) setSuggestNote('No matching listings found in this video.');
     } catch (e) {
-      setSuggestNote(e instanceof Error ? e.message : 'Suggestions are unavailable right now.');
+      setSuggestNote(errorMessage(e, 'Suggestions are unavailable right now.'));
     } finally {
       setSuggesting(false);
     }
@@ -105,7 +106,7 @@ export default function ProductsSheet({ video }: { video: Video }) {
       await api.setProducts(video.id, list.map((p) => ({ url: p.url, title: p.title.trim(), startMs: p.startMs, endMs: p.endMs, x: p.x ?? null, y: p.y ?? null })));
       setSaved(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(errorMessage(e, 'Could not save'));
     } finally {
       setSaving(false);
     }

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { adminApi, PaymentRecord } from '../adminApi';
@@ -124,7 +125,7 @@ export default function PaymentsPage() {
       toast(`The network says: ${PAYMENT_LABEL[r.status].toLowerCase()}`);
       refresh();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not check', 'error');
+      toast(errorMessage(e, 'Could not check'), 'error');
     } finally {
       setBusy(null);
     }
@@ -135,7 +136,7 @@ export default function PaymentsPage() {
       <PageHeader
         title="Payments"
         subtitle="Every promotion fee collected through MTN and Airtel mobile money, with the full trail for follow-up."
-        actions={<Button onClick={() => adminApi.exportPayments(filters).catch((e) => toast(e instanceof Error ? e.message : 'Export failed', 'error'))}><Download size={14} /> Export CSV</Button>}
+        actions={<Button onClick={() => adminApi.exportPayments(filters).catch((e) => toast(errorMessage(e, 'Export failed'), 'error'))}><Download size={14} /> Export CSV</Button>}
       />
       {manage && <Setup />}
       {s && (
