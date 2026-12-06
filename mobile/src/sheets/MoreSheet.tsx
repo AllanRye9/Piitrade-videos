@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api';
+import { errorMessage } from '../lib/errors';
 import { embedSnippet } from '../lib/products';
 import type { Video } from '../types';
 import Sheet from '../components/Sheet';
@@ -20,6 +21,7 @@ export default function MoreSheet({ video, onDeleted }: { video: Video; onDelete
   const [step, setStep] = useState<'menu' | 'report' | 'done' | 'confirmDelete'>('menu');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [failMessage, setFailMessage] = useState('');
 
   async function removeVideo() {
     setBusy(true);
@@ -28,7 +30,9 @@ export default function MoreSheet({ video, onDeleted }: { video: Video; onDelete
       await api.deleteVideo(video.id);
       onDeleted?.();
       closeSheet();
-    } catch {
+    } catch (e) {
+      // Show the server's own reason (sign in again, not your video, too many requests…) instead of a bare "try again".
+      setFailMessage(errorMessage(e, ''));
       setFailed(true);
       setBusy(false);
     }
@@ -83,7 +87,7 @@ export default function MoreSheet({ video, onDeleted }: { video: Video; onDelete
             <Pressable style={styles.item} disabled={busy} onPress={() => setStep('menu')}>
               <Text style={styles.itemText}>Cancel</Text>
             </Pressable>
-            {failed && <Text style={styles.err}>Could not delete the video — try again.</Text>}
+            {failed && <Text style={styles.err}>{failMessage || 'Could not delete the video — try again.'}</Text>}
           </View>
         )}
         {step === 'report' &&

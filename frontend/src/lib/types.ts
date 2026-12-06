@@ -78,6 +78,9 @@ export interface Video {
   url: string;
   poster: string | null;
   duration: number | null;
+  /** Stored frame size in pixels; null for videos uploaded before the server recorded it. */
+  width?: number | null;
+  height?: number | null;
   likes: number;
   views: number;
   comments: number;

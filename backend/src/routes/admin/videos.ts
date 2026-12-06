@@ -214,8 +214,10 @@ router.delete('/:id', requirePermission('videos.delete'), async (req: AuthedRequ
   if (!video) throw new HttpError(404, 'Video not found');
 
   await prisma.video.delete({ where: { id: video.id } });
-  await removeStoredFile(video.filename, VIDEOS_DIR);
-  if (video.posterFilename) await removeStoredFile(video.posterFilename, POSTERS_DIR);
+  // The row is gone, so a file that can't be removed must not turn this into an error (the admin would see a
+  // failure for a video that no longer exists). Log it and carry on, as the creator's own delete does.
+  await removeStoredFile(video.filename, VIDEOS_DIR).catch((err: unknown) => console.warn('video file cleanup failed', err));
+  if (video.posterFilename) await removeStoredFile(video.posterFilename, POSTERS_DIR).catch((err: unknown) => console.warn('poster cleanup failed', err));
   audit(req, 'video.delete', 'video', video.id, video.title);
   res.status(204).send();
 });

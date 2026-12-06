@@ -16,6 +16,9 @@ model Video {
   mimeType       String
   size           Int
   duration       Float?
+  // Stored frame size in pixels (as people see it, rotation applied). Null for videos uploaded before this was recorded.
+  width          Int?
+  height         Int?
   likes          Int      @default(0)
   views          Int      @default(0)
   comments       Int      @default(0)

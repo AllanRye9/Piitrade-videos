@@ -34,6 +34,18 @@ export const writeLimiter = rateLimit({
   message: { error: 'Too many requests — please slow down and try again shortly.' },
 });
 
+// Recording that a video was watched. The app sends one of these for every video the viewer lingers on, so it
+// must NOT share writeLimiter's budget (60 per 15 min): scrolling through the feed used up that budget and then
+// deleting a video, liking or commenting failed with 429 even though nothing was wrong.
+export const viewLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: keyBySession,
+  message: { error: 'Too many requests — please slow down and try again shortly.' },
+});
+
 // Signup/login: brute-force/credential-stuffing protection. Keyed by
 // IP (not session) since the whole point of login is to arrive from a
 // session that doesn't yet know the account's real identity.

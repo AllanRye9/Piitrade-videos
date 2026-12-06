@@ -171,7 +171,8 @@ export default function VideoCard({ video, active }: Props) {
   const [products, setProducts] = useState<VideoProduct[]>(video.products ?? []);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set((video.products ?? []).filter((p) => p.saved).map((p) => p.id)));
   const [currentMs, setCurrentMs] = useState(0);
-  const [box, setBox] = useState({ w: 0, h: 0, vw: 0, vh: 0 });
+  // Start from the size the server stored, so the very first frame already uses the right fit (no zoom-then-shrink).
+  const [box, setBox] = useState({ w: 0, h: 0, vw: video.width ?? 0, vh: video.height ?? 0 });
   const [showSaved, setShowSaved] = useState(false);
   const [showPins, setShowPins] = useState(false);
   const [productNote, setProductNote] = useState<string | null>(null);

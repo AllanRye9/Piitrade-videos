@@ -1,5 +1,5 @@
 import type { TrendingHashtag, Video, VideoProduct, VideoUploader } from '../types';
-import { bool, collect, isObj, num, numOrNull, str, strOrNull, timestamp } from './primitives';
+import { bool, collect, isObj, num, numOrNull, positiveOrNull, str, strOrNull, timestamp } from './primitives';
 
 function normalizeProduct(raw: unknown): VideoProduct | null {
   if (!isObj(raw)) return null;
@@ -38,6 +38,8 @@ export function normalizeVideo(raw: unknown): Video | null {
     url,
     poster: strOrNull(raw.poster),
     duration: numOrNull(raw.duration),
+    width: positiveOrNull(raw.width),
+    height: positiveOrNull(raw.height),
     likes: num(raw.likes),
     views: num(raw.views),
     comments: num(raw.comments),

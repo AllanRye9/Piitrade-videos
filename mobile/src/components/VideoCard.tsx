@@ -178,7 +178,9 @@ export default function VideoCard({ video, active, preload = false, suspended = 
   /** The player's own explanation when it fails (e.g. the HTTP status of the file), shown under "Couldn't play this video". */
   const [failure, setFailure] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
-  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
+  // The size the server stored; the player's own reading replaces it once known. Null for older videos.
+  const storedDims = useMemo(() => (video.width && video.height ? { w: video.width, h: video.height } : null), [video.width, video.height]);
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(storedDims);
   // Fill the card only when little is cropped; show landscape/square clips whole (see frameFit).
   const fit: Fit = useMemo(() => frameFit(width, height, dims), [width, height, dims]);
   const watchRef = useRef<{ startedAt: number | null; ms: number }>({ startedAt: null, ms: 0 });
@@ -193,8 +195,8 @@ export default function VideoCard({ video, active, preload = false, suspended = 
     setFirstFrame(false);
     setStatus('idle');
     setFailure(null);
-    setDims(null);
-  }, [src]);
+    setDims(storedDims);
+  }, [src, storedDims]);
 
   useEffect(() => {
     if (!active) return;

@@ -80,3 +80,9 @@ export function shape<S extends Record<string, Normalizer>>(spec: S): (raw: unkn
     return out as { [K in keyof S]: ReturnType<S[K]> };
   };
 }
+
+/** A finite number above zero (a pixel size), otherwise null. */
+export const positiveOrNull = (v: unknown): number | null => {
+  const n = numOrNull(v);
+  return n !== null && n > 0 ? Math.round(n) : null;
+};

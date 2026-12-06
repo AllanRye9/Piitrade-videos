@@ -14,7 +14,7 @@ import { uploadToR2 } from '../lib/core/r2';
 import { VIDEOS_DIR, POSTERS_DIR } from '../paths';
 import { HttpError } from '../lib/core/httpError';
 import { ensureHandle, resolveAvatarUrl } from './profile';
-import { uploadLimiter, writeLimiter } from '../middleware/rateLimit';
+import { uploadLimiter, viewLimiter, writeLimiter } from '../middleware/rateLimit';
 import { extractHashtags } from '../lib/feed/hashtags';
 import { requireAccount } from '../middleware/requireAccount';
 import { decodeCursor, encodeCursor, olderThan } from '../lib/core/cursor';
@@ -41,6 +41,9 @@ type VideoRecord = {
   mimeType: string;
   size: number;
   duration: number | null;
+  /** Stored frame size (after the upload transcode); null for videos uploaded before it was recorded. */
+  width?: number | null;
+  height?: number | null;
   likes: number;
   views: number;
   comments: number;
@@ -87,6 +90,8 @@ export function serialize(video: VideoRecord, state?: StateRecord, uploader?: Up
     url: resolveAssetUrl(video.filename, 'videos'),
     poster: video.posterFilename ? resolveAssetUrl(video.posterFilename, 'posters') : null,
     duration: video.duration,
+    width: video.width ?? null,
+    height: video.height ?? null,
     likes: video.likes,
     views: video.views,
     comments: video.comments,
@@ -367,7 +372,7 @@ async function recordView(sessionId: string, videoId: string): Promise<boolean> 
 // POST /api/videos/:id/view — called by the app once a video has actually been
 // watched for a moment. (Previously only GET /:id counted views, which the feed
 // never calls, so feed views were never recorded.)
-router.post('/:id/view', writeLimiter, async (req: Request, res: Response) => {
+router.post('/:id/view', viewLimiter, async (req: Request, res: Response) => {
   const counted = await recordView(getSessionId(req), req.params.id);
   res.json({ counted });
 });
@@ -619,6 +624,9 @@ const createVideo = async (req: Request, res: Response) => {
     await ensureHandle(sessionId);
   }
 
+  // The size the file was stored at, so the apps can pick the right fit before the first frame loads.
+  const storedProbe = await probeVideo(transcodedPath).catch(() => null);
+
   const video = await prisma.video.create({
     data: {
       title,
@@ -628,6 +636,8 @@ const createVideo = async (req: Request, res: Response) => {
       mimeType: 'video/mp4', // always true post-transcode, regardless of the original upload's format
       size: transcodedSize,
       duration,
+      width: storedProbe?.width ?? null,
+      height: storedProbe?.height ?? null,
       uploaderSessionId: sessionId !== 'anonymous' ? sessionId : null,
       uploadKey: ((req as any).uploadKey as string | null) ?? null,
       hashtags: extractHashtags(title, description),

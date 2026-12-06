@@ -182,7 +182,16 @@ export default function ShopsPage() {
                   {can('sites.edit') && <IconButton label="Reveal postback secret" onClick={() => reveal(s)}><KeyRound size={16} /></IconButton>}
                   {can('sites.edit') && <IconButton label="Edit" onClick={() => setEditing(s)}><Pencil size={16} /></IconButton>}
                   {can('sites.edit') && <IconButton label="Rotate secret" onClick={() => setRotating(s)}><RefreshCw size={16} className="text-amber-300" /></IconButton>}
-                  {can('sites.delete') && <IconButton label="Delete" danger onClick={() => setDeleting(s)}><Trash2 size={16} /></IconButton>}
+                  {can('sites.delete') && (
+                    <IconButton
+                      label={(s.clicks ?? 0) > 0 || (s.conversions ?? 0) > 0 ? 'Can’t delete: this shop has click or sales history. Disable it instead.' : 'Delete'}
+                      danger
+                      disabled={(s.clicks ?? 0) > 0 || (s.conversions ?? 0) > 0}
+                      onClick={() => setDeleting(s)}
+                    >
+                      <Trash2 size={16} />
+                    </IconButton>
+                  )}
                 </Td>
               </tr>
             ))}
