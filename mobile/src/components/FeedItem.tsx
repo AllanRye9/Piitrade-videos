@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { Icon } from './ui';
+import type { IconName } from './ui';
 import { mediaUrl } from '../config';
 import { errorMessage } from '../lib/errors';
 import { formatNumber } from '../lib/format';
@@ -40,7 +41,7 @@ const countedViews = new Set<string>();
 
 const compact = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K` : formatNumber(n));
 
-function RailButton({ icon, label, caption, color, onPress }: { icon: string; label: string; caption?: string; color?: string; onPress: () => void }) {
+function RailButton({ icon, label, caption, color, onPress }: { icon: IconName; label: string; caption?: string; color?: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={styles.railItem}>
       <View style={styles.railCircle}>
@@ -180,7 +181,7 @@ function FeedItem({ video, height, active, preload, paused, muted, onPatch, onRe
         <View style={[StyleSheet.absoluteFill, playing ? null : styles.hidden]} pointerEvents="none">
           <VideoPlayerView
             ref={player}
-            uri={mediaUrl(video.url)}
+            uri={mediaUrl(video.url) || video.url}
             paused={holdVideo}
             muted={muted || !active}
             style={StyleSheet.absoluteFill}
@@ -286,7 +287,7 @@ export default memo(FeedItem);
 const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: colors.bg, overflow: 'hidden' },
   hidden: { opacity: 0 },
-  center: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: space.md },
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: space.md },
   bigPlay: { width: 72, height: 72, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   failText: { color: colors.text, fontSize: 14 },
   retry: { paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised },

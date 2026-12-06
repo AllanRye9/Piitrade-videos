@@ -6,7 +6,8 @@
   "main": "worker.js",
   "scripts": {
     "start": "node worker.js",
-    "dev": "node worker.js"
+    "dev": "node worker.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "express": "^4.21.0",

@@ -1,6 +1,7 @@
 {
   "name": "piitrade-videos-mobile",
   "version": "1.0.0",
+  "type": "module",
   "main": "index.ts",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

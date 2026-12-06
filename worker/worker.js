@@ -178,6 +178,10 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ success: false, error: 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Identification worker listening on port ${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Identification worker listening on port ${PORT}`);
+  });
+}
+
+module.exports = { app, parseIdentification };

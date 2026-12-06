@@ -1,4 +1,4 @@
-import type { Video, Comment, AccountSummary, PromotionDetail, MomoNetwork, ProductPin, SiteConfig } from './types';
+import type { Video, Comment, AccountSummary, PromotionDetail, MomoNetwork, ProductPin, SiteConfig, Earnings } from './types';
 import { fetchWithTimeout, isNetworkError } from './lib/net';
 import { setOffline } from './state/network';
 import { API_BASE } from './config';
@@ -179,6 +179,7 @@ export const api = {
   sendEvents: (events: unknown[]) =>
     request<{ accepted: number }>('/api/events', json('POST', { events })),
   getPoints: (cursor?: string | null) => request<unknown>(withCursor('/api/points', cursor)).then(normalizePointsSummary),
+  getEarnings: () => request<Earnings>('/api/attribution/earnings'),
   getPromotionConfig: () => request<unknown>('/api/promotions/config').then(normalizePromotionConfig),
   listPromotions: () => request<unknown>('/api/promotions').then(promotionList),
   getPromotion: (id: string) => request<unknown>(`/api/promotions/${id}`).then(asPromotionDetail),

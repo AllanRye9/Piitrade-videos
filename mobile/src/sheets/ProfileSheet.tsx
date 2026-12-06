@@ -107,9 +107,11 @@ export default function ProfileSheet() {
     >
       <VideoGrid
         videos={loading ? [] : shown}
-        onOpen={open}
-        emptyLabel={loading ? '' : tab === 'videos' ? 'You haven’t posted anything yet.' : tab === 'liked' ? 'Videos you like will show up here.' : 'Videos you save will show up here.'}
-        ListHeaderComponent={
+        onPress={(_video, index) => open(index)}
+        empty={
+          <Text>{loading ? '' : tab === 'videos' ? 'You haven’t posted anything yet.' : tab === 'liked' ? 'Videos you like will show up here.' : 'Videos you save will show up here.'}</Text>
+        }
+        header={
           <>
             {header}
             {error ? <ErrorText>{error}</ErrorText> : null}
