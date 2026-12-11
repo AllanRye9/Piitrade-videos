@@ -11,6 +11,41 @@ export default {
           orange: '#F55906',
           amber: '#FFB347',
         },
+        // Consumer-app surface scale (warm charcoal, deliberately not
+        // neutral grey: it sits next to the brand orange and reads as
+        // one family). `stage` is pure black and is used ONLY behind
+        // video so letterbox bars are true black.
+        stage: '#000000',
+        canvas: '#14110E',
+        raised: '#1E1A16',
+        sheet: '#26211C',
+        hover: '#312B25',
+        fg: {
+          DEFAULT: '#FBF6F0',
+          muted: 'rgba(251,246,240,0.66)',
+          faint: 'rgba(251,246,240,0.44)',
+        },
+        line: 'rgba(255,240,225,0.10)',
+        like: '#FF3B5C',
+        ok: '#3DDC97',
+      },
+      borderRadius: {
+        tile: '10px',
+        card: '16px',
+        sheet: '24px',
+      },
+      boxShadow: {
+        float: '0 18px 48px -12px rgba(0,0,0,0.65)',
+      },
+      keyframes: {
+        'heart-pop': {
+          '0%': { transform: 'scale(1)' },
+          '40%': { transform: 'scale(1.3)' },
+          '100%': { transform: 'scale(1)' },
+        },
+      },
+      animation: {
+        'heart-pop': 'heart-pop 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
       },
       // Loaded via index.html's Google Fonts link — previously declared
       // as the intended brand typeface but never actually wired up

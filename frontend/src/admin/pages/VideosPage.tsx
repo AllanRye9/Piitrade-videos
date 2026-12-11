@@ -19,35 +19,35 @@ function VideoDetail({ video, onClose }: { video: VideoRecord; onClose: () => vo
     <Modal title={video.title || 'Untitled video'} onClose={onClose} size="xl">
       <div className="grid md:grid-cols-[260px_1fr] gap-5">
         <div>
-          <video src={mediaUrl(video.url)} poster={mediaUrl(video.poster)} controls playsInline className="w-full max-h-[60dvh] bg-black rounded-lg object-contain" />
+          <video src={mediaUrl(video.url)} poster={mediaUrl(video.poster)} controls playsInline className="w-full max-h-[60dvh] bg-black rounded-tile object-contain" />
         </div>
         <div className="min-w-0 space-y-4">
           <div className="grid grid-cols-4 gap-2 text-center">
             {[['Views', video.views], ['Likes', video.likes], ['Comments', video.comments], ['Shares', video.shares]].map(([l, v]) => (
-              <div key={l as string} className="bg-white/5 rounded-lg py-2">
+              <div key={l as string} className="bg-white/5 rounded-tile py-2">
                 <p className="text-white font-bold tabular-nums">{fmtNum(v as number)}</p>
-                <p className="text-white/40 text-[11px]">{l}</p>
+                <p className="text-fg-faint text-[11px]">{l}</p>
               </div>
             ))}
           </div>
-          <dl className="text-sm grid grid-cols-[110px_1fr] gap-y-1.5 text-white/75">
-            <dt className="text-white/40">Uploader</dt><dd>{video.uploader?.handle ? `@${video.uploader.handle}` : '—'}</dd>
-            <dt className="text-white/40">Location</dt><dd>{video.location?.name ?? '—'}</dd>
-            <dt className="text-white/40">Duration</dt><dd>{formatDuration(video.duration)}</dd>
-            <dt className="text-white/40">Uploaded</dt><dd>{fmtDate(video.createdAt)}</dd>
-            <dt className="text-white/40">Description</dt><dd className="whitespace-pre-wrap break-words">{video.description || '—'}</dd>
+          <dl className="text-sm grid grid-cols-[110px_1fr] gap-y-1.5 text-fg-muted">
+            <dt className="text-fg-faint">Uploader</dt><dd>{video.uploader?.handle ? `@${video.uploader.handle}` : '—'}</dd>
+            <dt className="text-fg-faint">Location</dt><dd>{video.location?.name ?? '—'}</dd>
+            <dt className="text-fg-faint">Duration</dt><dd>{formatDuration(video.duration)}</dd>
+            <dt className="text-fg-faint">Uploaded</dt><dd>{fmtDate(video.createdAt)}</dd>
+            <dt className="text-fg-faint">Description</dt><dd className="whitespace-pre-wrap break-words">{video.description || '—'}</dd>
           </dl>
           {can('comments.view') && (
             <div>
               <h3 className="text-white text-sm font-semibold mb-2">Comments</h3>
-              {comments.loading && <p className="text-white/40 text-sm">Loading…</p>}
-              {comments.data && comments.data.comments.length === 0 && <p className="text-white/40 text-sm">No comments.</p>}
+              {comments.loading && <p className="text-fg-faint text-sm">Loading…</p>}
+              {comments.data && comments.data.comments.length === 0 && <p className="text-fg-faint text-sm">No comments.</p>}
               <ul className="space-y-2 max-h-56 overflow-y-auto pr-1">
                 {comments.data?.comments.map((c) => (
-                  <li key={c.id} className="flex items-start gap-2 bg-white/5 rounded-lg px-3 py-2">
+                  <li key={c.id} className="flex items-start gap-2 bg-white/5 rounded-tile px-3 py-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-white/50 text-[11px]">{c.author} · {fmtDate(c.createdAt)}</p>
-                      <p className="text-white/85 text-sm break-words">{c.text}</p>
+                      <p className="text-fg-muted text-[11px]">{c.author} · {fmtDate(c.createdAt)}</p>
+                      <p className="text-fg text-sm break-words">{c.text}</p>
                     </div>
                     {can('comments.delete') && (
                       <IconButton label="Delete comment" danger onClick={() => setDeleting(c.id)}>
@@ -86,15 +86,15 @@ function ProductsEditor({ value, onChange }: { value: ProductPin[]; onChange: (v
   const ms = (v: string) => (v.trim() === '' ? null : Math.round(Number(v) * 1000));
   return (
     <div className="space-y-2">
-      {value.length === 0 && <p className="text-white/40 text-xs">No products pinned. Add a link to a connected shop’s product.</p>}
+      {value.length === 0 && <p className="text-fg-faint text-xs">No products pinned. Add a link to a connected shop’s product.</p>}
       {value.map((p, i) => (
-        <div key={i} className="rounded-lg border border-white/10 p-2.5 space-y-2">
+        <div key={i} className="rounded-tile border border-line p-2.5 space-y-2">
           <div className="flex gap-2">
             <input value={p.url} onChange={(e) => set(i, { url: e.target.value })} placeholder="https://shop.example.com/listings/123" className={inputCls} aria-label="Product link" />
             <IconButton label="Remove product" danger onClick={() => onChange(value.filter((_, n) => n !== i))}><Trash2 size={16} /></IconButton>
           </div>
           <div className="grid grid-cols-[1fr_80px_80px] gap-x-2 gap-y-0.5">
-            <span className="text-[10px] uppercase tracking-wide text-white/35">Label</span><span className="text-[10px] uppercase tracking-wide text-white/35">From (s)</span><span className="text-[10px] uppercase tracking-wide text-white/35">To (s)</span>
+            <span className="text-[10px] uppercase tracking-wide text-fg-faint">Label</span><span className="text-[10px] uppercase tracking-wide text-fg-faint">From (s)</span><span className="text-[10px] uppercase tracking-wide text-fg-faint">To (s)</span>
             <input value={p.title} onChange={(e) => set(i, { title: e.target.value })} placeholder="Label (optional)" className={inputCls} maxLength={120} aria-label="Label" />
             <input value={sec(p.startMs)} onChange={(e) => set(i, { startMs: ms(e.target.value) ?? 0 })} placeholder="From s" inputMode="decimal" className={inputCls} aria-label="From (seconds)" />
             <input value={sec(p.endMs)} onChange={(e) => set(i, { endMs: ms(e.target.value) })} placeholder="To s" inputMode="decimal" className={inputCls} aria-label="To (seconds)" />
@@ -139,8 +139,8 @@ function EditVideo({ video, onClose, onSaved }: { video: VideoRecord; onClose: (
         <LocationSelect form value={locationId} onChange={setLocationId} />
       </Field>
       <div>
-        <p className="text-white/70 text-xs font-medium mb-1.5">Shop products</p>
-        {products === null ? <p className="text-white/40 text-xs">Loading…</p> : <ProductsEditor value={products} onChange={setProducts} />}
+        <p className="text-fg-muted text-xs font-medium mb-1.5">Shop products</p>
+        {products === null ? <p className="text-fg-faint text-xs">Loading…</p> : <ProductsEditor value={products} onChange={setProducts} />}
       </div>
     </FormModal>
   );
@@ -201,7 +201,7 @@ export default function VideosPage() {
           <option value="comments">Most commented</option>
         </Select>
         <LocationSelect value={locationId} onChange={setLocationId} allLabel="All locations" />
-        <label className="flex items-center gap-2 text-sm text-white/70 px-1 select-none">
+        <label className="flex items-center gap-2 text-sm text-fg-muted px-1 select-none">
           <input type="checkbox" checked={reported} onChange={(e) => setReported(e.target.checked)} className="accent-brand-orange" /> Reported only
         </label>
       </Toolbar>
@@ -231,19 +231,19 @@ export default function VideosPage() {
                   <Td>
                     <button className="flex items-center gap-3 text-left group max-w-[250px]" onClick={() => setViewing(v)}>
                       <span className="relative w-10 h-14 rounded-md bg-white/10 overflow-hidden shrink-0 grid place-items-center">
-                        {v.poster ? <img src={mediaUrl(v.poster)} alt="" className="w-full h-full object-cover" loading="lazy" /> : <Play size={14} className="text-white/40" />}
+                        {v.poster ? <img src={mediaUrl(v.poster)} alt="" className="w-full h-full object-cover" loading="lazy" /> : <Play size={14} className="text-fg-faint" />}
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate text-white font-medium group-hover:underline">{v.title || 'Untitled'}</span>
-                        <span className="text-white/40 text-xs">{formatDuration(v.duration)}</span>
+                        <span className="text-fg-faint text-xs">{formatDuration(v.duration)}</span>
                         {v.hidden && <span className="ml-2"><Badge tone="red">Hidden</Badge></span>}
                         {v.pinRank !== null && <span className="ml-2"><Badge tone="amber">Pinned #{v.pinRank + 1}</Badge></span>}
                         {v.reportCount > 0 && <span className="ml-2"><Badge tone="red">{v.reportCount} reported</Badge></span>}
                       </span>
                     </button>
                   </Td>
-                  <Td>{v.uploader?.handle ? `@${v.uploader.handle}` : <span className="text-white/35">—</span>}</Td>
-                  <Td className="whitespace-nowrap">{v.location?.name ?? <span className="text-white/35">—</span>}</Td>
+                  <Td>{v.uploader?.handle ? `@${v.uploader.handle}` : <span className="text-fg-faint">—</span>}</Td>
+                  <Td className="whitespace-nowrap">{v.location?.name ?? <span className="text-fg-faint">—</span>}</Td>
                   <Td className="tabular-nums">{fmtNum(v.views)}</Td>
                   <Td className="tabular-nums">{fmtNum(v.likes)}</Td>
                   <Td className="tabular-nums">{fmtNum(v.comments)}</Td>

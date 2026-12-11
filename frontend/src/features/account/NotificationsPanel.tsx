@@ -6,7 +6,8 @@ import type { AppNotification } from '../../lib/types';
 import { api } from '../../lib/api';
 import { mediaUrl } from '../../lib/config';
 import Avatar from '../../components/Avatar';
-import { X, UserPlus, MessageCircle, Award, Megaphone } from 'lucide-react';
+import { UserPlus, MessageCircle, Award, Megaphone, Bell } from 'lucide-react';
+import { Sheet, EmptyState, StatusLine } from '../../components/ui';
 
 interface Props {
   onClose: () => void;
@@ -20,13 +21,13 @@ function NotificationRow({ n }: { n: AppNotification }) {
   if (n.type === 'promotion' || n.type === 'points') {
     // Piitrade's own message (promotion updates, points earned). Points and promotions are managed in the mobile app, so there is nowhere to link to.
     return (
-      <div className={`flex items-center gap-3 px-4 py-3 ${!n.read ? 'bg-white/[0.03]' : ''}`}>
-        <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-white/70">
+      <div className={`flex items-center gap-3 px-4 py-3 ${!n.read ? 'bg-brand-orange/[0.07]' : ''}`}>
+        <div className="w-10 h-10 rounded-full bg-hover flex items-center justify-center shrink-0 text-fg-muted">
           {n.type === 'points' ? <Award size={18} /> : <Megaphone size={18} />}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-white text-sm">{n.commentText}</p>
-          <p className="text-white/40 text-xs mt-0.5">{timeAgo(n.createdAt)}</p>
+          <p className="text-fg text-sm">{n.commentText}</p>
+          <p className="text-fg-faint text-xs mt-0.5">{timeAgo(n.createdAt)}</p>
         </div>
       </div>
     );
@@ -35,22 +36,22 @@ function NotificationRow({ n }: { n: AppNotification }) {
   const target = n.type === 'follow' ? (n.actor.handle ? `/u/${n.actor.handle}` : '/discover') : n.video ? `/v/${n.video.id}` : '/discover';
 
   return (
-    <Link to={target} className={`flex items-center gap-3 px-4 py-3 hover:bg-white/5 ${!n.read ? 'bg-white/[0.03]' : ''}`}>
+    <Link to={target} className={`flex items-center gap-3 px-4 py-3 hover:bg-white/5 ${!n.read ? 'bg-brand-orange/[0.07]' : ''}`}>
       <Avatar src={n.actor.avatar} size={40} alt={actorName} />
       <div className="flex-1 min-w-0">
-        <p className="text-white text-sm">
+        <p className="text-fg text-sm">
           <span className="font-semibold">{actorName}</span>{' '}
           {n.type === 'follow' ? (
-            <span className="text-white/70">started following you</span>
+            <span className="text-fg-muted">started following you</span>
           ) : (
-            <span className="text-white/70">commented: "{n.commentText}"</span>
+            <span className="text-fg-muted">commented: "{n.commentText}"</span>
           )}
         </p>
-        <p className="text-white/40 text-xs mt-0.5">{timeAgo(n.createdAt)}</p>
+        <p className="text-fg-faint text-xs mt-0.5">{timeAgo(n.createdAt)}</p>
       </div>
-      <div className="shrink-0 text-white/30">{n.type === 'follow' ? <UserPlus size={16} /> : <MessageCircle size={16} />}</div>
+      <div className="shrink-0 text-fg-faint">{n.type === 'follow' ? <UserPlus size={16} /> : <MessageCircle size={16} />}</div>
       {n.video?.poster && (
-        <img src={mediaUrl(n.video.poster)} alt="" className="w-9 h-9 rounded object-cover shrink-0" />
+        <img src={mediaUrl(n.video.poster)} alt="" className="w-10 h-12 rounded-md object-contain bg-stage shrink-0" />
       )}
     </Link>
   );
@@ -76,31 +77,19 @@ export default function NotificationsPanel({ onClose, onRead }: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center sm:justify-center bg-black/70 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="animate-sheet-in safe-bottom safe-left safe-right modal-max-h-90 w-full sm:max-w-md sm:max-h-[600px] bg-neutral-900 rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-          <span className="text-white font-semibold text-sm">Notifications</span>
-          <button type="button" onClick={onClose} aria-label="Close notifications" className="tap-target -mr-2 text-white/60">
-            <X size={20} />
-          </button>
+    <Sheet title="Notifications" closeLabel="Close notifications" onClose={onClose} zClass="z-[70]">
+      {loading && (
+        <div className="space-y-3 p-4" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton h-12 rounded-card" />
+          ))}
         </div>
-
-        <div className="overflow-y-auto">
-          {loading && <p className="text-white/50 text-sm text-center py-10">Loading…</p>}
-          {!loading && error && <p className="text-white/60 text-sm text-center py-10 px-6">{error}</p>}
-          {!loading && !error && notifications.length === 0 && (
-            <p className="text-white/50 text-sm text-center py-10 px-6">
-              No notifications yet — they'll show up here when someone follows you or comments on your videos.
-            </p>
-          )}
-          {!loading &&
-            !error &&
-            notifications.map((n) => <NotificationRow key={n.id} n={n} />)}
-        </div>
-      </div>
-    </div>
+      )}
+      {!loading && error && <StatusLine tone="error">{error}</StatusLine>}
+      {!loading && !error && notifications.length === 0 && (
+        <EmptyState icon={<Bell size={24} />} title="You’re all caught up" hint="You’ll see new followers and comments on your videos here." />
+      )}
+      {!loading && !error && notifications.map((n) => <NotificationRow key={n.id} n={n} />)}
+    </Sheet>
   );
 }

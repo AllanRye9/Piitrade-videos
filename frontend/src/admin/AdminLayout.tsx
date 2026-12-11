@@ -70,7 +70,7 @@ export default function AdminLayout() {
         if (!items.length) return null;
         return (
           <div key={gi}>
-            {group.heading && <p className="px-3 mb-1.5 text-[10px] uppercase tracking-wider text-white/30 font-semibold">{group.heading}</p>}
+            {group.heading && <p className="px-3 mb-1.5 text-[10px] uppercase tracking-wider text-fg-faint font-semibold">{group.heading}</p>}
             <ul className="space-y-0.5">
               {items.map((i) => (
                 <li key={i.to}>
@@ -78,7 +78,7 @@ export default function AdminLayout() {
                     to={i.to ? `${ADMIN_BASE}/${i.to}` : ADMIN_BASE}
                     end={i.end}
                     className={({ isActive }) =>
-                      cx('flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium', isActive ? 'bg-brand-orange/15 text-brand-amber' : 'text-white/65 hover:bg-white/5 hover:text-white')
+                      cx('flex items-center gap-3 px-3 py-2 rounded-tile text-sm font-medium', isActive ? 'bg-brand-orange/15 text-brand-amber shadow-[inset_3px_0_0_0_#F55906]' : 'text-fg-muted hover:bg-white/5 hover:text-fg')
                     }
                   >
                     <i.icon size={17} />
@@ -94,16 +94,16 @@ export default function AdminLayout() {
   );
 
   const sidebar = (
-    <div className="h-full flex flex-col bg-neutral-900 border-r border-white/10">
-      <div className="h-14 shrink-0 flex items-center gap-2.5 px-5 border-b border-white/10">
-        <span className="w-7 h-7 rounded-lg bg-brand-orange grid place-items-center text-white font-extrabold text-sm">P</span>
-        <span className="text-white font-bold">Piitrade Admin</span>
+    <div className="h-full flex flex-col bg-canvas border-r border-line">
+      <div className="h-14 shrink-0 flex items-center gap-2.5 px-5 border-b border-line">
+        <span className="w-8 h-8 rounded-[10px] bg-brand-orange grid place-items-center text-white font-extrabold text-sm">P</span>
+        <span className="text-fg font-extrabold tracking-tight">Piitrade <span className="text-fg-faint font-semibold">Admin</span></span>
       </div>
       {nav}
-      <div className="p-3 border-t border-white/10">
+      <div className="p-3 border-t border-line">
         <NavLink
           to={`${ADMIN_BASE}/account`}
-          className={({ isActive }) => cx('flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium', isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white')}
+          className={({ isActive }) => cx('flex items-center gap-3 px-3 py-2 rounded-tile text-sm font-medium', isActive ? 'bg-white/10 text-white' : 'text-fg-muted hover:bg-white/5 hover:text-white')}
         >
           <UserCircle size={17} /> My account
         </NavLink>
@@ -112,7 +112,7 @@ export default function AdminLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-white">
+    <div className="min-h-screen bg-canvas text-fg">
       {/* desktop sidebar */}
       <aside className="hidden lg:block fixed inset-y-0 left-0 w-60 z-30">{sidebar}</aside>
 
@@ -125,15 +125,15 @@ export default function AdminLayout() {
       )}
 
       <div className="lg:pl-60 flex flex-col min-h-screen">
-        <header className="sticky top-0 z-20 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 bg-neutral-950/90 backdrop-blur border-b border-white/10">
-          <button className="lg:hidden p-1.5 -ml-1.5 text-white/70" aria-label="Open menu" onClick={() => setOpen(true)}>
+        <header className="sticky top-0 z-20 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 bg-canvas/90 backdrop-blur border-b border-line">
+          <button className="lg:hidden p-1.5 -ml-1.5 text-fg-muted" aria-label="Open menu" onClick={() => setOpen(true)}>
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="hidden lg:block" />
           <div className="flex items-center gap-3 min-w-0">
             <div className="text-right min-w-0">
               <p className="text-sm text-white font-medium truncate">{admin?.name || admin?.email}</p>
-              <p className="text-[11px] text-white/40 truncate hidden sm:block">{admin?.name ? admin.email : ''}</p>
+              <p className="text-[11px] text-fg-faint truncate hidden sm:block">{admin?.name ? admin.email : ''}</p>
             </div>
             <Badge tone={isPrimary ? 'orange' : 'blue'}>{isPrimary ? 'Primary admin' : 'Admin'}</Badge>
             <button
@@ -141,7 +141,7 @@ export default function AdminLayout() {
                 logout();
                 navigate(`${ADMIN_BASE}/login`);
               }}
-              className="p-2 rounded-lg text-white/60 hover:bg-white/10 hover:text-white"
+              className="p-2 rounded-tile text-fg-muted hover:bg-white/10 hover:text-white"
               aria-label="Log out"
               title="Log out"
             >

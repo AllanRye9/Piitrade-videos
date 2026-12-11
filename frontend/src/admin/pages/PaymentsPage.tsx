@@ -16,7 +16,7 @@ const EVENT_LABEL: Record<string, string> = {
 function Setup() {
   const { data } = useFetch(() => adminApi.paymentSetup(), []);
   if (!data) return null;
-  const row = (name: string, ok: boolean) => <li className="flex items-center gap-2 text-sm"><Badge tone={ok ? 'green' : 'amber'}>{ok ? 'Connected' : 'Not set up'}</Badge><span className="text-white/80">{name}</span></li>;
+  const row = (name: string, ok: boolean) => <li className="flex items-center gap-2 text-sm"><Badge tone={ok ? 'green' : 'amber'}>{ok ? 'Connected' : 'Not set up'}</Badge><span className="text-fg">{name}</span></li>;
   return (
     <Card className="p-4 mb-5">
       <h2 className="text-white font-semibold text-sm mb-2">Mobile-money connections</h2>
@@ -25,11 +25,11 @@ function Setup() {
         {row('Airtel Money', data.airtel.configured)}
         {data.mock && <li className="text-amber-300 text-sm">Test mode is on: payments are simulated and no money moves.</li>}
       </ul>
-      {(!data.mtn.configured || !data.airtel.configured) && !data.mock && <p className="text-white/45 text-xs mt-2">Add the keys from MTN and Airtel to the server settings (see <code>.env.example</code>). A network that is not set up is hidden from users.</p>}
+      {(!data.mtn.configured || !data.airtel.configured) && !data.mock && <p className="text-fg-faint text-xs mt-2">Add the keys from MTN and Airtel to the server settings (see <code>.env.example</code>). A network that is not set up is hidden from users.</p>}
       {data.airtelCallbackUrl ? (
-        <p className="text-white/55 text-xs mt-3 break-all">Airtel callback address to register on the Airtel developer portal:<br /><span className="text-white/80 select-all">{data.airtelCallbackUrl}</span></p>
+        <p className="text-fg-muted text-xs mt-3 break-all">Airtel callback address to register on the Airtel developer portal:<br /><span className="text-fg select-all">{data.airtelCallbackUrl}</span></p>
       ) : (
-        <p className="text-white/45 text-xs mt-3">Set <code>PUBLIC_API_URL</code> (an https address) so MTN and Airtel can call back. Without it payments are still confirmed, by checking every few seconds.</p>
+        <p className="text-fg-faint text-xs mt-3">Set <code>PUBLIC_API_URL</code> (an https address) so MTN and Airtel can call back. Without it payments are still confirmed, by checking every few seconds.</p>
       )}
     </Card>
   );
@@ -46,14 +46,14 @@ function Details({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="space-y-5">
           <div className="flex flex-wrap gap-2 items-center"><PaymentBadge status={p.status} />{p.manual && <Badge tone="blue">Recorded by hand</Badge>}</div>
           <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-            <div><dt className="text-white/40 text-xs">Amount</dt><dd className="text-white tabular-nums">{fmtUgx(p.amountUgx)}</dd></div>
-            <div><dt className="text-white/40 text-xs">Network and number</dt><dd className="text-white">{NETWORK_LABEL[p.provider] ?? p.provider} · {p.phone}</dd></div>
-            <div><dt className="text-white/40 text-xs">Payer</dt><dd className="text-white">{p.payer?.handle ? `@${p.payer.handle}` : '—'}</dd></div>
-            <div><dt className="text-white/40 text-xs">For</dt><dd className="text-white">{p.application ? `${p.application.ref} · ${p.application.title}` : '—'}</dd></div>
-            <div><dt className="text-white/40 text-xs">Network’s reference</dt><dd className="text-white break-all">{p.providerRef ?? '—'}</dd></div>
-            <div><dt className="text-white/40 text-xs">Last checked with the network</dt><dd className="text-white">{p.lastCheckedAt ? fmtDateTime(p.lastCheckedAt) : 'Not yet'}</dd></div>
-            {p.failureReason && p.status !== 'successful' && <div className="sm:col-span-2"><dt className="text-white/40 text-xs">Why it did not go through</dt><dd className="text-red-300">{p.failureReason}</dd></div>}
-            {p.followUp && <div className="sm:col-span-2"><dt className="text-white/40 text-xs">Follow-up {p.followUpResolvedAt ? '(resolved)' : ''}</dt><dd className={p.followUpResolvedAt ? 'text-white/60' : 'text-amber-300'}>{p.followUp}</dd></div>}
+            <div><dt className="text-fg-faint text-xs">Amount</dt><dd className="text-white tabular-nums">{fmtUgx(p.amountUgx)}</dd></div>
+            <div><dt className="text-fg-faint text-xs">Network and number</dt><dd className="text-white">{NETWORK_LABEL[p.provider] ?? p.provider} · {p.phone}</dd></div>
+            <div><dt className="text-fg-faint text-xs">Payer</dt><dd className="text-white">{p.payer?.handle ? `@${p.payer.handle}` : '—'}</dd></div>
+            <div><dt className="text-fg-faint text-xs">For</dt><dd className="text-white">{p.application ? `${p.application.ref} · ${p.application.title}` : '—'}</dd></div>
+            <div><dt className="text-fg-faint text-xs">Network’s reference</dt><dd className="text-white break-all">{p.providerRef ?? '—'}</dd></div>
+            <div><dt className="text-fg-faint text-xs">Last checked with the network</dt><dd className="text-white">{p.lastCheckedAt ? fmtDateTime(p.lastCheckedAt) : 'Not yet'}</dd></div>
+            {p.failureReason && p.status !== 'successful' && <div className="sm:col-span-2"><dt className="text-fg-faint text-xs">Why it did not go through</dt><dd className="text-red-300">{p.failureReason}</dd></div>}
+            {p.followUp && <div className="sm:col-span-2"><dt className="text-fg-faint text-xs">Follow-up {p.followUpResolvedAt ? '(resolved)' : ''}</dt><dd className={p.followUpResolvedAt ? 'text-fg-muted' : 'text-amber-300'}>{p.followUp}</dd></div>}
           </dl>
           <Section title="What happened">
             <Timeline items={data.events.map((e) => ({ id: e.id, title: EVENT_LABEL[e.type] ?? e.type, detail: e.detail, meta: e.actor, at: e.createdAt }))} />
@@ -89,7 +89,7 @@ function ActionDialog({ action, onClose, onDone }: { action: Action; onClose: ()
         onDone();
       }}
     >
-      <p className="text-white/60 text-sm">{copy.hint}</p>
+      <p className="text-fg-muted text-sm">{copy.hint}</p>
       {action.kind === 'received' && <Field label="Network’s transaction reference (optional)"><input value={ref} maxLength={80} onChange={(e) => setRef(e.target.value)} className={inputCls} /></Field>}
       <Field label={copy.label}><textarea required={action.kind === 'received'} minLength={action.kind === 'received' ? 3 : undefined} rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={inputCls} autoFocus /></Field>
     </FormModal>
@@ -161,7 +161,7 @@ export default function PaymentsPage() {
         </Select>
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className={inputCls + ' !w-auto'} />
         <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className={inputCls + ' !w-auto'} />
-        <label className="flex items-center gap-2 text-sm text-white/75"><input type="checkbox" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} /> Needs follow-up</label>
+        <label className="flex items-center gap-2 text-sm text-fg-muted"><input type="checkbox" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} /> Needs follow-up</label>
       </Toolbar>
       {loading && !data && <Spinner />}
       {error && <ErrorState message={error} onRetry={reload} />}
@@ -176,13 +176,13 @@ export default function PaymentsPage() {
                 const open = p.status === 'initiated' || p.status === 'pending';
                 return (
                   <tr key={p.id}>
-                    <Td><p className="text-white font-mono text-xs">{p.ref}</p><p className="text-white/40 text-xs">{fmtDateTime(p.createdAt)}</p></Td>
-                    <Td><p className="text-white">{p.payer?.handle ? `@${p.payer.handle}` : '—'}</p><p className="text-white/40 text-xs">{NETWORK_LABEL[p.provider] ?? p.provider} · {p.phone}</p></Td>
-                    <Td className="max-w-[220px]"><p className="text-white/85 truncate">{p.application?.title ?? '—'}</p><p className="text-white/40 text-xs">{p.application?.ref}</p></Td>
+                    <Td><p className="text-white font-mono text-xs">{p.ref}</p><p className="text-fg-faint text-xs">{fmtDateTime(p.createdAt)}</p></Td>
+                    <Td><p className="text-white">{p.payer?.handle ? `@${p.payer.handle}` : '—'}</p><p className="text-fg-faint text-xs">{NETWORK_LABEL[p.provider] ?? p.provider} · {p.phone}</p></Td>
+                    <Td className="max-w-[220px]"><p className="text-fg truncate">{p.application?.title ?? '—'}</p><p className="text-fg-faint text-xs">{p.application?.ref}</p></Td>
                     <Td className="tabular-nums whitespace-nowrap">{fmtUgx(p.amountUgx)}</Td>
                     <Td>
                       <div className="flex flex-wrap gap-1"><PaymentBadge status={p.status} />{p.manual && <Badge tone="blue">By hand</Badge>}{p.followUp && !p.followUpResolvedAt && <Badge tone="amber">Follow up</Badge>}</div>
-                      {p.failureReason && p.status !== 'successful' && <p className="text-white/40 text-xs mt-1 max-w-[220px]">{p.failureReason}</p>}
+                      {p.failureReason && p.status !== 'successful' && <p className="text-fg-faint text-xs mt-1 max-w-[220px]">{p.failureReason}</p>}
                     </Td>
                     <Td className="text-right whitespace-nowrap">
                       <Button size="sm" onClick={() => setDetails(p.id)}>Details</Button>

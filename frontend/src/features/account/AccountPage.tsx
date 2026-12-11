@@ -1,46 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import type { AccountSummary, Video } from '../../lib/types';
 import { api } from '../../lib/api';
-import { mediaUrl } from '../../lib/config';
 import Avatar from '../../components/Avatar';
 import VideoCard from '../feed/VideoCard';
 import { getProfileState, subscribeProfile } from './profileStore';
-import { ArrowLeft, Heart, MessageCircle, Play, Film, Loader2 } from 'lucide-react';
-
-function VideoThumb({ video, onOpen }: { video: Video; onOpen: (v: Video) => void }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(video)}
-      className="group relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-neutral-900 text-left"
-    >
-      {video.poster ? (
-        <img
-          src={mediaUrl(video.poster)}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover transition-transform group-hover:scale-105"
-        />
-      ) : (
-        <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-900">
-          <Play className="text-white/30" size={28} />
-        </div>
-      )}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2">
-        <p className="text-white text-xs font-medium line-clamp-2">{video.title || 'Untitled'}</p>
-        <div className="flex items-center gap-2 mt-1 text-white/70 text-[10px]">
-          <span className="flex items-center gap-0.5">
-            <Heart size={10} /> {video.likes}
-          </span>
-          <span className="flex items-center gap-0.5">
-            <MessageCircle size={10} /> {video.comments}
-          </span>
-        </div>
-      </div>
-    </button>
-  );
-}
+import { Loader2, Film } from 'lucide-react';
+import { PageHeader, EmptyState, StatusLine, TileGridSkeleton, VideoGrid, PreviewFrame, btnPrimary, btnSecondary } from '../../components/ui';
+import { compactCount } from '../../lib/format';
 
 export default function AccountPage() {
   const { handle } = useParams<{ handle: string }>();
@@ -87,79 +54,74 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="h-dvh w-full bg-black flex flex-col overflow-hidden">
-      <div className="safe-top safe-left safe-right flex items-center gap-3 px-3 py-3 border-b border-white/10 shrink-0">
-        <Link to="/" aria-label="Back to feed" className="tap-target -ml-2 text-white flex items-center justify-center">
-          <ArrowLeft size={22} />
-        </Link>
-        <h1 className="text-white font-semibold text-base truncate">{account ? `@${account.handle}` : 'Account'}</h1>
-      </div>
+    <div className="h-dvh w-full bg-canvas text-fg flex flex-col overflow-hidden">
+      <PageHeader title={account ? `@${account.handle}` : 'Account'} />
 
-      <div className="flex-1 overflow-y-auto">
-        {loading && <p className="text-white/50 text-sm text-center mt-10">Loading…</p>}
-        {!loading && error && <p className="text-white/60 text-sm text-center mt-10 px-6">{error}</p>}
+      <div className="flex-1 overflow-y-auto themed-scroll">
+        <div className="mx-auto w-full max-w-5xl">
+          {loading && <TileGridSkeleton count={8} />}
+          {!loading && error && <StatusLine tone="error">{error}</StatusLine>}
 
-        {!loading && !error && account && (
-          <>
-            <div className="flex flex-col items-center gap-2 px-4 pt-6 pb-5 text-center border-b border-white/10">
-              <Avatar src={account.avatar} size={72} alt={account.handle} />
-              <p className="text-white font-semibold text-base">{account.displayName || `@${account.handle}`}</p>
-              <p className="text-white/40 text-xs">@{account.handle}</p>
-              {account.bio && <p className="text-white/70 text-sm max-w-xs">{account.bio}</p>}
-              <div className="flex items-center gap-4 mt-1 text-white/80 text-xs">
-                <span className="flex items-center gap-1">
-                  <Film size={13} /> {account.videoCount} videos
-                </span>
-                <span className="flex items-center gap-1">
-                  <Heart size={13} /> {account.totalLikes} likes
-                </span>
-                <span>{account.followersCount} followers</span>
-                {account.followingCount !== undefined && <span>{account.followingCount} following</span>}
-              </div>
-              {!isOwnAccount && (
-                <button
-                  type="button"
-                  onClick={toggleFollow}
-                  disabled={followBusy}
-                  className={`tap-target mt-1 px-6 py-2 rounded-full text-sm font-semibold flex items-center gap-1.5 disabled:opacity-60 ${
-                    account.isFollowing ? 'bg-white/10 text-white border border-white/20' : 'bg-brand-orange text-white'
-                  }`}
-                >
-                  {followBusy && <Loader2 size={14} className="animate-spin" />}
-                  {account.isFollowing ? 'Following' : 'Follow'}
-                </button>
-              )}
-            </div>
-
-            <div className="pt-3">
-              {videos.length === 0 ? (
-                <p className="text-white/50 text-sm text-center mt-10 px-6">No videos uploaded yet.</p>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 px-3 sm:px-4 pb-6">
-                  {videos.map((v) => (
-                    <VideoThumb key={v.id} video={v} onOpen={setPreviewVideo} />
-                  ))}
+          {!loading && !error && account && (
+            <>
+              <section className="flex flex-col items-center gap-1.5 px-4 pt-8 pb-6 text-center sm:flex-row sm:items-center sm:gap-6 sm:text-left sm:px-8">
+                <Avatar src={account.avatar} size={104} alt={account.handle} className="ring-2 ring-line" />
+                <div className="flex-1 min-w-0 flex flex-col items-center sm:items-start gap-1">
+                  <h2 className="text-xl font-extrabold tracking-tight truncate max-w-full">{account.displayName || `@${account.handle}`}</h2>
+                  <p className="text-sm text-fg-faint">@{account.handle}</p>
+                  <dl className="mt-2 flex items-center gap-5 text-sm">
+                    {account.followingCount !== undefined && (
+                      <div className="flex items-baseline gap-1.5">
+                        <dt className="sr-only">Following</dt>
+                        <dd className="font-extrabold">{compactCount(account.followingCount)}</dd>
+                        <span className="text-fg-muted">Following</span>
+                      </div>
+                    )}
+                    <div className="flex items-baseline gap-1.5">
+                      <dt className="sr-only">Followers</dt>
+                      <dd className="font-extrabold">{compactCount(account.followersCount)}</dd>
+                      <span className="text-fg-muted">Followers</span>
+                    </div>
+                    <div className="flex items-baseline gap-1.5">
+                      <dt className="sr-only">Likes</dt>
+                      <dd className="font-extrabold">{compactCount(account.totalLikes)}</dd>
+                      <span className="text-fg-muted">Likes</span>
+                    </div>
+                  </dl>
+                  {account.bio && <p className="mt-2 max-w-md text-sm text-fg-muted leading-snug">{account.bio}</p>}
+                  {!isOwnAccount && (
+                    <button
+                      type="button"
+                      onClick={toggleFollow}
+                      disabled={followBusy}
+                      className={`mt-3 min-w-[132px] ${account.isFollowing ? btnSecondary : btnPrimary}`}
+                    >
+                      {followBusy && <Loader2 size={14} className="animate-spin" />}
+                      {account.isFollowing ? 'Following' : 'Follow'}
+                    </button>
+                  )}
                 </div>
-              )}
-            </div>
-          </>
-        )}
+              </section>
+
+              <div className="border-t border-line pt-3">
+                <h3 className="px-4 pb-2 text-sm font-extrabold sm:px-4">
+                  Videos <span className="text-fg-faint font-semibold">{account.videoCount}</span>
+                </h3>
+                {videos.length === 0 ? (
+                  <EmptyState icon={<Film size={26} />} title="No videos yet" hint="Videos this creator uploads will show up here." />
+                ) : (
+                  <VideoGrid videos={videos} onOpen={setPreviewVideo} />
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {previewVideo && (
-        <div className="fixed inset-0 z-50 bg-black sm:bg-black/90 flex items-center justify-center">
-          <div className="relative h-full w-full sm:h-[94dvh] sm:max-h-[900px] sm:w-[420px] sm:rounded-2xl sm:overflow-hidden bg-black">
-            <VideoCard video={previewVideo} active />
-            <button
-              type="button"
-              onClick={() => setPreviewVideo(null)}
-              aria-label="Close preview"
-              className="tap-target safe-top absolute top-4 left-3 z-10 text-white bg-black/40 rounded-full flex items-center justify-center"
-            >
-              <ArrowLeft size={20} />
-            </button>
-          </div>
-        </div>
+        <PreviewFrame onClose={() => setPreviewVideo(null)}>
+          <VideoCard video={previewVideo} active />
+        </PreviewFrame>
       )}
     </div>
   );

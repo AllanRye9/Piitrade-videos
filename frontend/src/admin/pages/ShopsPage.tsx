@@ -67,7 +67,7 @@ function SiteForm({ initial, onClose, onSaved, onCreated }: { initial?: SiteReco
           className={`${inputCls} font-mono text-xs`}
         />
       </Field>
-      <label className="flex items-center gap-2 text-sm text-white/75 select-none">
+      <label className="flex items-center gap-2 text-sm text-fg-muted select-none">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-brand-orange" /> Active (inactive shops can’t be linked to and their redirects stop)
       </label>
     </FormModal>
@@ -78,14 +78,14 @@ function SecretModal({ siteName, secret, slug, onClose }: { siteName: string; se
   const toast = useToast();
   return (
     <Modal title={`Postback secret · ${siteName}`} size="lg" onClose={onClose} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
-      <p className="text-white/70 text-sm mb-3">Give this to the shop. They sign each conversion postback with it. Treat it like a password — you can reveal or rotate it later from this page.</p>
+      <p className="text-fg-muted text-sm mb-3">Give this to the shop. They sign each conversion postback with it. Treat it like a password — you can reveal or rotate it later from this page.</p>
       <div className="flex items-center gap-2">
-        <code className="flex-1 min-w-0 break-all bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-brand-amber">{secret}</code>
+        <code className="flex-1 min-w-0 break-all bg-black/40 border border-line rounded-tile px-3 py-2 text-sm text-brand-amber">{secret}</code>
         <Button onClick={() => navigator.clipboard?.writeText(secret).then(() => toast('Copied'))}>
           <Copy size={14} /> Copy
         </Button>
       </div>
-      <p className="text-white/50 text-xs mt-4">
+      <p className="text-fg-muted text-xs mt-4">
         Headers to send: <code>X-Piitrade-Site: {slug ?? '<slug>'}</code>, <code>X-Piitrade-Timestamp</code>, <code>X-Piitrade-Signature</code> (HMAC-SHA256 of “timestamp.body”). Full guide: <code>docs/ATTRIBUTION.md</code>.
       </p>
     </Modal>
@@ -103,14 +103,14 @@ function TestModal({ site, onClose }: { site: SiteRecord; onClose: () => void })
           <div className="flex items-center gap-2">
             {data.ok ? <CheckCircle2 className="text-emerald-400" size={20} /> : <XCircle className="text-red-400" size={20} />}
             <span className="text-white font-semibold">{data.ok ? 'Looks good' : 'Doesn’t match the spec yet'}</span>
-            <span className="ml-auto text-white/40 text-xs">{data.ms} ms{data.status ? ` · HTTP ${data.status}` : ''}</span>
+            <span className="ml-auto text-fg-faint text-xs">{data.ms} ms{data.status ? ` · HTTP ${data.status}` : ''}</span>
           </div>
-          {data.issues.length === 0 && <p className="text-white/60 text-sm">{data.sampleCount} listing(s) returned; all checked fields present.</p>}
+          {data.issues.length === 0 && <p className="text-fg-muted text-sm">{data.sampleCount} listing(s) returned; all checked fields present.</p>}
           <ul className="space-y-1.5">
             {data.issues.map((i, n) => (
               <li key={n} className="flex gap-2 text-sm">
                 <Badge tone={i.level === 'error' ? 'red' : 'amber'}>{i.level}</Badge>
-                <span className="text-white/80">{i.message}</span>
+                <span className="text-fg">{i.message}</span>
               </li>
             ))}
           </ul>
@@ -169,13 +169,13 @@ export default function ShopsPage() {
               <tr key={s.id}>
                 <Td>
                   <p className="text-white font-medium">{s.name}</p>
-                  <p className="text-white/40 text-xs truncate max-w-[220px]">{s.baseUrl}</p>
+                  <p className="text-fg-faint text-xs truncate max-w-[220px]">{s.baseUrl}</p>
                 </Td>
                 <Td>{s.currency || '—'}{s.country ? ` · ${s.country}` : ''}</Td>
-                <Td className="tabular-nums">{s.unitsPerPoint > 0 ? `${s.currency} ${s.unitsPerPoint.toLocaleString()}` : <span className="text-white/40">default</span>}</Td>
+                <Td className="tabular-nums">{s.unitsPerPoint > 0 ? `${s.currency} ${s.unitsPerPoint.toLocaleString()}` : <span className="text-fg-faint">default</span>}</Td>
                 <Td className="tabular-nums">{s.clicks ?? 0}</Td>
                 <Td className="tabular-nums">{s.conversions ?? 0}</Td>
-                <Td><code className="text-white/50 text-xs">{s.secretHint}</code></Td>
+                <Td><code className="text-fg-muted text-xs">{s.secretHint}</code></Td>
                 <Td><Badge tone={s.active ? 'green' : 'neutral'}>{s.active ? 'Active' : 'Disabled'}</Badge></Td>
                 <Td className="text-right whitespace-nowrap">
                   <IconButton label="Test connection" onClick={() => setTesting(s)}><Plug size={16} /></IconButton>

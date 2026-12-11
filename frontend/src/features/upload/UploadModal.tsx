@@ -39,7 +39,7 @@ function hasSupportedAudioExtension(f: File): boolean {
 function PlainPreview({ src, audio }: { src: string; audio: AudioPreview | null }) {
   const ref = useRef<HTMLVideoElement>(null);
   useAudioSync(ref, audio, 0, false);
-  return <video ref={ref} src={src} controls playsInline className="w-full aspect-video rounded-xl bg-black" />;
+  return <video ref={ref} src={src} controls playsInline className="w-full aspect-video rounded-card bg-black" />;
 }
 
 function hasSupportedExtension(f: File): boolean {
@@ -313,16 +313,16 @@ export default function UploadModal({ onClose }: Props) {
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center bg-black/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center scrim backdrop-blur-sm">
       <div
-        className="animate-sheet-in safe-bottom safe-left safe-right modal-max-h-90 w-full sm:max-w-md bg-neutral-900 rounded-t-2xl sm:rounded-2xl overflow-y-auto"
+        className="animate-sheet-in safe-bottom safe-left safe-right modal-max-h-90 w-full sm:max-w-md bg-sheet ring-1 ring-line shadow-float rounded-t-sheet sm:rounded-card overflow-y-auto"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-line">
           <span className="text-white font-semibold text-sm">{needsTrim ? 'Trim your video' : file ? 'Edit your video' : 'Upload video'}</span>
-          <button type="button" onClick={onClose} aria-label="Close upload dialog" className="tap-target -mr-2 text-white/60">
+          <button type="button" onClick={onClose} aria-label="Close upload dialog" className="tap-target -mr-2 text-fg-muted">
             <X size={20} />
           </button>
         </div>
@@ -333,21 +333,21 @@ export default function UploadModal({ onClose }: Props) {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={checking}
-              className={`w-full aspect-video rounded-xl border-2 border-dashed flex flex-col items-center justify-center text-sm gap-2 disabled:opacity-60 transition-colors ${
-                isDraggingOver ? 'border-brand-orange bg-brand-orange/10 text-white' : 'border-white/20 text-white/60'
+              className={`w-full aspect-video rounded-card border-2 border-dashed flex flex-col items-center justify-center text-sm gap-2 disabled:opacity-60 transition-colors ${
+                isDraggingOver ? 'border-brand-orange bg-brand-orange/10 text-white' : 'border-white/20 text-fg-muted'
               }`}
             >
               <Plus size={28} />
               {checking ? 'Checking video…' : isDraggingOver ? 'Drop to upload' : 'Choose or drop a video file'}
-              <span className="text-white/40 text-xs">
+              <span className="text-fg-faint text-xs">
                 MP4, MOV, WebM &amp; more · up to {MAX_VIDEO_SECONDS}s — longer videos can be trimmed, and you can add your own audio
               </span>
             </button>
           ) : needsTrim && trim && sourceDuration !== null && !editedByTools ? (
             <>
-              <div className="flex items-start gap-2 rounded-lg bg-brand-orange/10 border border-brand-orange/30 px-3 py-2">
+              <div className="flex items-start gap-2 rounded-tile bg-brand-orange/10 border border-brand-orange/30 px-3 py-2">
                 <Scissors size={16} className="text-brand-orange shrink-0 mt-0.5" />
-                <p className="text-white/80 text-xs">
+                <p className="text-fg text-xs">
                   Videos on Piitrade can be up to {MAX_VIDEO_SECONDS} seconds. Yours is {Math.round(sourceDuration)}s —
                   choose the part to post.
                 </p>
@@ -364,7 +364,7 @@ export default function UploadModal({ onClose }: Props) {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="text-white/50 underline text-xs disabled:opacity-40"
+                className="text-fg-muted underline text-xs disabled:opacity-40"
               >
                 Choose a different file
               </button>
@@ -376,24 +376,24 @@ export default function UploadModal({ onClose }: Props) {
             // preview locally (see handleFile's probe.onerror) — the
             // file is still valid and will be measured/converted
             // server-side on upload.
-            <div className="w-full aspect-video rounded-xl bg-neutral-800 flex flex-col items-center justify-center text-white/60 text-sm gap-2 px-4 text-center">
+            <div className="w-full aspect-video rounded-card bg-raised flex flex-col items-center justify-center text-fg-muted text-sm gap-2 px-4 text-center">
               <span className="font-medium text-white break-all">{file.name}</span>
-              <span className="text-xs text-white/40">Preview isn't available for this format in-browser — it'll still upload fine.</span>
+              <span className="text-xs text-fg-faint">Preview isn't available for this format in-browser — it'll still upload fine.</span>
               <button type="button" onClick={() => fileInputRef.current?.click()} className="text-brand-amber underline text-xs mt-1">
                 Choose a different file
               </button>
             </div>
           )}
           {file && previewUrl && clipWindow && sourceLength !== null && probedSize && (
-            <div className="rounded-xl border border-white/10 px-3 py-2.5">
+            <div className="rounded-card border border-line px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setEditorOpen(true)} className="flex items-center gap-2 text-sm text-white">
                   <Wand2 size={16} className="text-brand-amber" />
                   {editedByTools ? 'Edit again' : 'Edit video'}
-                  <span className="text-xs text-white/40">cut · speed · crop · colour · text</span>
+                  <span className="text-xs text-fg-faint">cut · speed · crop · colour · text</span>
                 </button>
                 {editedByTools && (
-                  <button type="button" onClick={() => { setEdit(defaultEdit()); setShortWindow(null); }} className="ml-auto text-[11px] text-white/50 underline">Remove edits</button>
+                  <button type="button" onClick={() => { setEdit(defaultEdit()); setShortWindow(null); }} className="ml-auto text-[11px] text-fg-muted underline">Remove edits</button>
                 )}
               </div>
               {editedByTools && <p className="mt-1.5 text-xs text-brand-amber">{describeEdit(clipWindow, edit)} · {Math.round((editedLength ?? 0) * 10) / 10}s</p>}
@@ -401,7 +401,7 @@ export default function UploadModal({ onClose }: Props) {
                 <p role="alert" className="mt-1 text-xs text-red-300">The edited video must be between 1 and {MAX_VIDEO_SECONDS} seconds — open the editor to shorten it.</p>
               )}
               {storedSize(probedSize.width, probedSize.height).changed && (
-                <p className="mt-1.5 text-[11px] text-white/40">
+                <p className="mt-1.5 text-[11px] text-fg-faint">
                   This video is {probedSize.width}×{probedSize.height}. It will be stored at {storedSize(probedSize.width, probedSize.height).width}×{storedSize(probedSize.width, probedSize.height).height} so it plays smoothly.
                 </p>
               )}
@@ -429,7 +429,7 @@ export default function UploadModal({ onClose }: Props) {
           )}
 
           {file && (
-            <div className="rounded-xl border border-white/10">
+            <div className="rounded-card border border-line">
               <button
                 type="button"
                 onClick={() => setShowProducts((v) => !v)}
@@ -439,15 +439,15 @@ export default function UploadModal({ onClose }: Props) {
                 <span className="flex items-center gap-2 text-sm text-white">
                   <ShoppingBag size={16} className="text-brand-amber" />
                   Shop products{pins.length ? ` (${pins.length})` : ''}
-                  <span className="text-xs text-white/40">optional</span>
+                  <span className="text-xs text-fg-faint">optional</span>
                 </span>
-                <ChevronDown size={16} className={`text-white/50 transition-transform ${showProducts ? 'rotate-180' : ''}`} />
+                <ChevronDown size={16} className={`text-fg-muted transition-transform ${showProducts ? 'rotate-180' : ''}`} />
               </button>
               {showProducts && (
-                <div className="border-t border-white/10 p-3">
+                <div className="border-t border-line p-3">
                   <ProductsEditor pins={pins} onChange={setPins} sites={sites} durationMs={clipLength ? Math.round(clipLength * 1000) : null} />
                   {pinNote && <p role="status" className="mt-2 text-xs text-brand-amber">{pinNote}</p>}
-                  <p className="mt-2 text-[11px] text-white/40">AI suggestions are available after the video is posted: open More → Pin products.</p>
+                  <p className="mt-2 text-[11px] text-fg-faint">AI suggestions are available after the video is posted: open More → Pin products.</p>
                 </div>
               )}
             </div>
@@ -459,9 +459,9 @@ export default function UploadModal({ onClose }: Props) {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Title"
               maxLength={200}
-              className="w-full rounded-xl bg-white/10 px-3 py-2.5 text-sm text-white outline-none ring-1 ring-transparent placeholder:text-white/40 focus:ring-brand-orange/60"
+              className="w-full rounded-card bg-white/10 px-3 py-2.5 text-sm text-white outline-none ring-1 ring-transparent placeholder:text-fg-faint focus:ring-brand-orange/60"
             />
-            <p className="text-right text-[11px] text-white/30">{title.length}/200</p>
+            <p className="text-right text-[11px] text-fg-faint">{title.length}/200</p>
           </div>
           <div className="space-y-1">
             <textarea
@@ -470,13 +470,13 @@ export default function UploadModal({ onClose }: Props) {
               placeholder="Description (mention what you're selling or showing) — add #hashtags so people can find it"
               rows={3}
               maxLength={1000}
-              className="w-full resize-none rounded-xl bg-white/10 px-3 py-2.5 text-sm text-white outline-none ring-1 ring-transparent placeholder:text-white/40 focus:ring-brand-orange/60"
+              className="w-full resize-none rounded-card bg-white/10 px-3 py-2.5 text-sm text-white outline-none ring-1 ring-transparent placeholder:text-fg-faint focus:ring-brand-orange/60"
             />
-            <p className="text-right text-[11px] text-white/30">{description.length}/1000</p>
+            <p className="text-right text-[11px] text-fg-faint">{description.length}/1000</p>
           </div>
 
           {error && (
-            <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            <p role="alert" className="rounded-tile border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
               {error}
             </p>
           )}
@@ -484,17 +484,17 @@ export default function UploadModal({ onClose }: Props) {
 
         {/* Sticky footer: the primary action is always reachable, even when
             the trimmer and audio panel make the dialog scroll. */}
-        <div className="sticky bottom-0 border-t border-white/10 bg-neutral-900/95 px-4 py-3 backdrop-blur">
+        <div className="sticky bottom-0 border-t border-line bg-sheet/95 px-4 py-3 backdrop-blur">
           <button
             type="button"
             onClick={submit}
             disabled={!file || checking || !trimValid}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-orange to-brand-amber py-3 text-sm font-semibold text-white shadow-lg shadow-brand-orange/20 transition-opacity disabled:bg-none disabled:bg-white/10 disabled:text-white/40 disabled:shadow-none"
+            className="flex w-full items-center justify-center gap-2 rounded-card bg-gradient-to-r from-brand-orange to-brand-amber py-3 text-sm font-semibold text-white shadow-lg shadow-brand-orange/20 transition-opacity disabled:bg-none disabled:bg-white/10 disabled:text-fg-faint disabled:shadow-none"
           >
             <UploadCloud size={18} />
             {needsTrim || editedByTools || shortWindow ? `Post ${Math.round((clipLength ?? 0) * 10) / 10}s clip` : 'Post video'}
           </button>
-          <p className="mt-1.5 text-center text-[11px] text-white/40">You can keep browsing while it uploads.</p>
+          <p className="mt-1.5 text-center text-[11px] text-fg-faint">You can keep browsing while it uploads.</p>
         </div>
       </div>
       {editorOpen && previewUrl && clipWindow && sourceLength !== null && (

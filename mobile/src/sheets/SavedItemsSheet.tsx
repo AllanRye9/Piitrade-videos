@@ -61,7 +61,7 @@ export default function SavedItemsSheet() {
           }
           renderItem={({ item }) => (
             <View style={styles.row}>
-              {item.poster ? <Image source={{ uri: mediaUrl(item.poster) }} style={styles.thumb} contentFit="cover" /> : <View style={styles.thumb} />}
+              {item.poster ? <Image source={{ uri: mediaUrl(item.poster) }} style={styles.thumb} contentFit="contain" /> : <View style={styles.thumb} />}
               <View style={styles.info}>
                 <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
                 <Text style={styles.meta} numberOfLines={1}>{item.host}{item.videoTitle ? ` · from “${item.videoTitle}”` : ''}</Text>
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   emptyTitle: { color: colors.text, fontSize: 17, fontWeight: '800', marginTop: space.sm },
   emptyText: { color: colors.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 280 },
   row: { flexDirection: 'row', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.md, padding: space.sm },
-  thumb: { width: 64, height: 86, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh },
+  thumb: { width: 64, height: 86, borderRadius: radius.sm, backgroundColor: colors.stage },
   info: { flex: 1, gap: 4, justifyContent: 'space-between' },
   title: { color: colors.text, fontSize: 14, fontWeight: '700' },
   meta: { color: colors.textMuted, fontSize: 12 },

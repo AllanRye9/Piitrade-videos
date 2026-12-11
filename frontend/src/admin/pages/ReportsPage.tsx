@@ -25,7 +25,7 @@ export default function ReportsPage() {
         <div className="grid gap-3">
           {data.reports.map((r) => (
             <Card key={r.videoId} className="p-4 flex flex-col sm:flex-row gap-4">
-              <button onClick={() => setPlaying(r)} className="relative shrink-0 w-full sm:w-28 aspect-video sm:aspect-[9/14] rounded-lg overflow-hidden bg-black group" aria-label="Preview video">
+              <button onClick={() => setPlaying(r)} className="relative shrink-0 w-full sm:w-28 aspect-video sm:aspect-[9/14] rounded-tile overflow-hidden bg-black group" aria-label="Preview video">
                 {r.poster && <img src={mediaUrl(r.poster)} alt="" className="w-full h-full object-cover" />}
                 <span className="absolute inset-0 grid place-items-center bg-black/30 group-hover:bg-black/50"><Play className="text-white" size={26} /></span>
               </button>
@@ -34,7 +34,7 @@ export default function ReportsPage() {
                   <h3 className="text-white font-semibold truncate max-w-full">{r.title || 'Untitled'}</h3>
                   <Badge tone="red">{r.reportCount} report{r.reportCount === 1 ? '' : 's'}</Badge>
                 </div>
-                <p className="text-white/40 text-xs mt-1">Last reported {fmtDateTime(r.lastReportedAt)}</p>
+                <p className="text-fg-faint text-xs mt-1">Last reported {fmtDateTime(r.lastReportedAt)}</p>
                 <div className="flex flex-wrap gap-1.5 mt-3">
                   {r.reasons.map((reason) => (
                     <Badge key={reason} tone="amber">{reason}</Badge>
@@ -60,7 +60,7 @@ export default function ReportsPage() {
 
       {playing && (
         <Modal title={playing.title || 'Video preview'} onClose={() => setPlaying(null)} size="sm">
-          <video src={mediaUrl(playing.url)} controls autoPlay playsInline className="w-full max-h-[65dvh] bg-black rounded-lg object-contain" />
+          <video src={mediaUrl(playing.url)} controls autoPlay playsInline className="w-full max-h-[65dvh] bg-black rounded-tile object-contain" />
         </Modal>
       )}
       {dismissing && (

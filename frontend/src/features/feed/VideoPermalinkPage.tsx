@@ -29,23 +29,23 @@ export default function VideoPermalinkPage() {
   }, [id]);
 
   return (
-    <div className="h-dvh w-full bg-black flex items-center justify-center">
-      {loading && <p className="text-white/50 text-sm">Loading…</p>}
+    <div className="h-dvh w-full bg-stage sm:bg-canvas flex items-center justify-center">
+      {loading && <div className="skeleton h-full w-full sm:h-[94dvh] sm:max-h-[920px] sm:w-[440px] sm:rounded-card" role="status" aria-label="Loading video" />}
       {!loading && error && (
         <div className="text-center px-6">
-          <p className="text-white/60 text-sm mb-4">{error}</p>
-          <Link to="/" className="text-brand-amber text-sm font-semibold">
+          <p className="text-fg-muted text-sm mb-4">{error}</p>
+          <Link to="/" className="inline-flex h-10 items-center rounded-full bg-brand-orange px-5 text-sm font-bold text-white">
             Go to the feed
           </Link>
         </div>
       )}
       {!loading && !error && video && (
-        <div className="relative h-full w-full sm:h-[94dvh] sm:max-h-[900px] sm:w-[420px] sm:rounded-2xl sm:overflow-hidden bg-black">
+        <div className="relative h-full w-full sm:h-[94dvh] sm:max-h-[920px] sm:w-[440px] bg-stage">
           <VideoCard video={video} active />
           {!signedIn && (
             <Link
               to="/"
-              className="safe-top absolute top-4 right-3 z-10 rounded-full bg-black/55 px-4 py-2 text-sm font-semibold text-white"
+              className="safe-top absolute top-3 right-16 z-10 rounded-full bg-black/55 backdrop-blur px-3.5 py-2 text-xs font-bold text-white"
             >
               Sign in to like &amp; comment
             </Link>
@@ -53,7 +53,7 @@ export default function VideoPermalinkPage() {
           <Link
             to="/"
             aria-label="Back to feed"
-            className="tap-target safe-top absolute top-4 left-3 z-10 text-white bg-black/40 rounded-full flex items-center justify-center"
+            className="tap-target safe-top absolute top-3 left-3 z-10 text-white bg-black/45 backdrop-blur rounded-full flex items-center justify-center"
           >
             <ArrowLeft size={20} />
           </Link>

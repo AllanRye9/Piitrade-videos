@@ -30,12 +30,12 @@ function ListingImage({ src, alt }: { src: string | undefined; alt: string }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     return (
-      <div className="w-20 h-20 shrink-0 rounded-lg bg-white/5 flex items-center justify-center">
-        <ImageOff size={20} className="text-white/25" />
+      <div className="w-20 h-20 shrink-0 rounded-tile bg-white/5 flex items-center justify-center">
+        <ImageOff size={20} className="text-fg-faint" />
       </div>
     );
   }
-  return <img src={src} alt={alt} onError={() => setFailed(true)} loading="lazy" className="w-20 h-20 shrink-0 rounded-lg object-cover bg-white/5" />;
+  return <img src={src} alt={alt} onError={() => setFailed(true)} loading="lazy" className="w-20 h-20 shrink-0 rounded-tile object-cover bg-white/5" />;
 }
 
 /**
@@ -61,30 +61,30 @@ export default function SearchResultsPanel({ loading, error, results, identifica
   const showShop = new Set((results ?? []).map((r) => r.shop?.id).filter(Boolean)).size > 1;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center scrim" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-sheet-in safe-left safe-right flex flex-col w-full sm:max-w-md bg-neutral-900 rounded-t-2xl sm:rounded-2xl overflow-hidden"
+        className="animate-sheet-in safe-left safe-right flex flex-col w-full sm:max-w-md bg-sheet ring-1 ring-line shadow-float rounded-t-sheet sm:rounded-card overflow-hidden"
         style={{ maxHeight: '72vh' }}
       >
         <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
           <div className="min-w-0">
             <p className="text-white text-sm font-semibold">Find on Piitrade &amp; partner shops</p>
-            {identification && <p className="text-[11px] text-white/50 truncate">Looks like “{identification}”</p>}
+            {identification && <p className="text-[11px] text-fg-muted truncate">Looks like “{identification}”</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close results" className="tap-target -mr-2 -mt-1 text-white/60 shrink-0">
+          <button type="button" onClick={onClose} aria-label="Close results" className="tap-target -mr-2 -mt-1 text-fg-muted shrink-0">
             <X size={20} />
           </button>
         </div>
 
         <form onSubmit={submitManualSearch} className="px-4 pb-3 flex items-center gap-2">
           <div className="flex-1 flex items-center gap-2 bg-white/10 rounded-full px-3 py-2 focus-within:ring-2 focus-within:ring-brand-amber">
-            <Search size={16} className="text-white/40 shrink-0" />
+            <Search size={16} className="text-fg-faint shrink-0" />
             <input
               value={manualQuery}
               onChange={(e) => setManualQuery(e.target.value)}
               placeholder="Search Piitrade &amp; partner shops…"
-              className="flex-1 bg-transparent text-white text-sm outline-none focus-visible:outline-none placeholder:text-white/40 min-w-0"
+              className="flex-1 bg-transparent text-white text-sm outline-none focus-visible:outline-none placeholder:text-fg-faint min-w-0"
             />
           </div>
           <button
@@ -97,26 +97,26 @@ export default function SearchResultsPanel({ loading, error, results, identifica
         </form>
 
         <div className="flex-1 overflow-y-auto px-4 pb-3">
-          {loading && <p className="text-white/60 text-sm py-10 text-center">Searching shops…</p>}
-          {error && <p className="text-red-400 text-sm py-10 text-center">{error}</p>}
+          {loading && <p className="text-fg-muted text-sm py-10 text-center">Searching shops…</p>}
+          {error && <p className="text-like text-sm py-10 text-center">{error}</p>}
 
           {!loading && !error && showShortenedNotice && (
-            <p className="text-white/40 text-[11px] text-center mb-2">Showing matches for “{matchedQuery}”</p>
+            <p className="text-fg-faint text-[11px] text-center mb-2">Showing matches for “{matchedQuery}”</p>
           )}
 
           {!loading && !error && unavailableShops && unavailableShops.length > 0 && (
-            <p role="status" className="text-white/50 text-xs pb-2">
+            <p role="status" className="text-fg-muted text-xs pb-2">
               Couldn’t reach {unavailableShops.join(', ')} just now, so these results may be incomplete.
             </p>
           )}
           {!loading && !error && results && results.length === 0 && (
             <div className="flex flex-col items-center text-center py-8 gap-3">
               <div className="w-14 h-14 rounded-full bg-white/5 flex items-center justify-center">
-                <SearchX size={26} className="text-white/30" />
+                <SearchX size={26} className="text-fg-faint" />
               </div>
               <div>
-                <p className="text-white/80 text-sm font-medium">No listings found</p>
-                <p className="text-white/40 text-xs mt-1">
+                <p className="text-fg text-sm font-medium">No listings found</p>
+                <p className="text-fg-faint text-xs mt-1">
                   {identification ? `Nothing like “${identification}” is listed right now.` : 'Try a different word, or mark a clearer view of the item.'}
                 </p>
               </div>
@@ -131,23 +131,23 @@ export default function SearchResultsPanel({ loading, error, results, identifica
                     href={r.listingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex gap-3 rounded-xl bg-white/5 hover:bg-white/10 p-2.5"
+                    className="flex gap-3 rounded-card bg-white/5 hover:bg-white/10 p-2.5"
                   >
                     <ListingImage src={mediaUrl(r.image)} alt={r.name} />
                     <div className="min-w-0 flex-1 flex flex-col">
                       <p className="text-white text-sm font-medium line-clamp-2 leading-snug">{r.name}</p>
                       <p className="mt-1 flex items-baseline gap-2">
                         <span className="text-brand-orange text-sm font-bold">{r.price}</span>
-                        {r.originalPrice && <span className="text-white/35 text-[11px] line-through">{r.originalPrice}</span>}
+                        {r.originalPrice && <span className="text-fg-faint text-[11px] line-through">{r.originalPrice}</span>}
                       </p>
-                      <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/50">
+                      <p className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-fg-muted">
                         {r.location && (
                           <span className="flex items-center gap-0.5">
                             <MapPin size={11} /> {r.location}
                           </span>
                         )}
                         {r.condition && <span>{r.condition}</span>}
-                        {showShop && r.shop && <span className="truncate max-w-[8rem] text-white/70">{r.shop.name}</span>}
+                        {showShop && r.shop && <span className="truncate max-w-[8rem] text-fg-muted">{r.shop.name}</span>}
                         {r.storeName && <span className="truncate max-w-[8rem]">{r.storeName}</span>}
                         {r.verifiedSeller && (
                           <span className="flex items-center gap-0.5 text-brand-amber">
@@ -156,7 +156,7 @@ export default function SearchResultsPanel({ loading, error, results, identifica
                         )}
                       </p>
                     </div>
-                    <ExternalLink size={14} className="text-white/30 shrink-0 mt-1" />
+                    <ExternalLink size={14} className="text-fg-faint shrink-0 mt-1" />
                   </a>
                 </li>
               ))}
@@ -164,7 +164,7 @@ export default function SearchResultsPanel({ loading, error, results, identifica
           )}
         </div>
 
-        <div className="safe-bottom border-t border-white/10 px-4 pt-3 pb-3 space-y-2">
+        <div className="safe-bottom border-t border-line px-4 pt-3 pb-3 space-y-2">
           <a
             href={seeAllUrl}
             target="_blank"
@@ -173,7 +173,7 @@ export default function SearchResultsPanel({ loading, error, results, identifica
           >
             See all on piitrade.com <ExternalLink size={14} />
           </a>
-          <p className="flex items-center justify-center gap-1 text-[11px] text-white/35">
+          <p className="flex items-center justify-center gap-1 text-[11px] text-fg-faint">
             <ShieldCheck size={12} /> Meet in public and inspect before paying.
           </p>
         </div>

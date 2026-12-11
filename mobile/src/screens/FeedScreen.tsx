@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { Icon } from '../components/ui';
+import TabBar from '../components/TabBar';
 import VerticalFeed from '../components/VerticalFeed';
 import { usePagedVideos } from '../lib/usePagedVideos';
 import { useApp } from '../state/AppContext';
@@ -12,6 +13,9 @@ import { colors, radius, space } from '../theme';
  * The home screen: the latest videos, one at a time, with search, notifications, upload and profile in the top bar.
  * Loading, failing and having nothing to show each have their own screen with a way forward; nothing here throws.
  */
+// Stable reference (VerticalFeed memoises its rows on it). Small offsets: the header and tab bar are outside the video.
+const FEED_INSET = { top: space.md, bottom: space.lg };
+
 export default function FeedScreen() {
   const app = useApp();
   const insets = useSafeAreaInsets();
@@ -68,57 +72,61 @@ export default function FeedScreen() {
         onEndReached={feed.loadMore}
         onRefresh={feed.refresh}
         refreshing={feed.refreshing}
+        inset={FEED_INSET}
       />
     );
   }
 
+  const upload = () => app.requireAuth('Sign in to upload', () => app.openSheet({ type: 'upload' }));
+  const inbox = () => app.requireAuth('Sign in to see notifications', () => app.openSheet({ type: 'notifications' }));
+
   return (
     <View style={styles.fill}>
-      {body}
-
-      <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]} pointerEvents="box-none">
+      {/* Header and tab bar sit outside the video, so nothing covers the picture. */}
+      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
+        <View style={styles.brandRow} accessibilityRole="header">
+          <View style={styles.logo}>
+            <Text style={styles.logoLetter}>P</Text>
+          </View>
+          <Text style={styles.brand}>
+            Piitrade <Text style={styles.brandSoft}>Videos</Text>
+          </Text>
+        </View>
         <Pressable onPress={() => app.pushPage({ name: 'discover' })} accessibilityRole="button" accessibilityLabel="Search and discover" hitSlop={8} style={styles.iconButton}>
           <Icon name="search" size={22} color={colors.text} />
         </Pressable>
-        <View style={styles.spacer} />
-        <Pressable onPress={() => app.requireAuth('Sign in to upload', () => app.openSheet({ type: 'upload' }))} accessibilityRole="button" accessibilityLabel="Upload a video" hitSlop={8} style={styles.iconButton}>
-          <Icon name="add" size={26} color={colors.text} />
-        </Pressable>
-        <Pressable onPress={() => app.requireAuth('Sign in to see notifications', () => app.openSheet({ type: 'notifications' }))} accessibilityRole="button" accessibilityLabel="Notifications" hitSlop={8} style={styles.iconButton}>
-          <Icon name="notifications-outline" size={22} color={colors.text} />
-          {app.unreadCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{app.unreadCount > 9 ? '9+' : app.unreadCount}</Text>
-            </View>
-          )}
-        </Pressable>
-        <Pressable onPress={profile} accessibilityRole="button" accessibilityLabel="Profile" hitSlop={8} style={styles.iconButton}>
-          <Icon name="person-circle-outline" size={24} color={colors.text} />
-        </Pressable>
       </View>
 
-      {feed.refreshError && feed.videos.length > 0 && (
-        <View style={[styles.banner, { top: insets.top + 56 }]} accessibilityRole="alert">
-          <Text style={styles.bannerText}>{feed.refreshError}</Text>
-        </View>
-      )}
+      <View style={styles.stage}>
+        {body}
+        {feed.refreshError && feed.videos.length > 0 && (
+          <View style={[styles.banner, { top: space.md }]} accessibilityRole="alert">
+            <Text style={styles.bannerText}>{feed.refreshError}</Text>
+          </View>
+        )}
+      </View>
+
+      <TabBar unreadCount={app.unreadCount} onDiscover={() => app.pushPage({ name: 'discover' })} onUpload={upload} onInbox={inbox} onProfile={profile} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
+  stage: { flex: 1, backgroundColor: colors.stage },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingBottom: space.sm, backgroundColor: colors.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  logo: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  logoLetter: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  brand: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  brandSoft: { color: colors.textFaint, fontWeight: '600' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   title: { color: colors.text, fontSize: 18, fontWeight: '800' },
   sub: { color: colors.textMuted, fontSize: 14, textAlign: 'center' },
-  button: { marginTop: space.sm, paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised },
-  buttonText: { color: colors.text, fontWeight: '700' },
+  button: { marginTop: space.sm, paddingHorizontal: space.xl, paddingVertical: space.md, borderRadius: radius.pill, backgroundColor: colors.brand },
+  buttonText: { color: '#fff', fontWeight: '800' },
   link: { color: colors.textMuted, fontSize: 14, marginTop: space.sm },
-  topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: space.sm },
-  spacer: { flex: 1 },
-  iconButton: { width: 40, height: 40, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: colors.text, fontSize: 10, fontWeight: '800' },
+  iconButton: { width: 40, height: 40, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   banner: { position: 'absolute', alignSelf: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.pill, backgroundColor: colors.surfaceHigh },
   bannerText: { color: colors.text, fontSize: 13 },
 });

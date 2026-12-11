@@ -43,12 +43,12 @@ function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; 
       }}
     >
       <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-        <div><dt className="text-white/40 text-xs">Website</dt><dd className="text-white break-all">{app.baseUrl}</dd></div>
-        <div><dt className="text-white/40 text-xs">Listing API</dt><dd className="text-white break-all">{app.apiBase}</dd></div>
-        <div><dt className="text-white/40 text-xs">Contact</dt><dd className="text-white break-all">{app.contactName ? `${app.contactName} · ` : ''}{app.contactEmail}</dd></div>
-        <div><dt className="text-white/40 text-xs">Market</dt><dd className="text-white">{app.country || '—'} · {app.currency || '—'}</dd></div>
+        <div><dt className="text-fg-faint text-xs">Website</dt><dd className="text-white break-all">{app.baseUrl}</dd></div>
+        <div><dt className="text-fg-faint text-xs">Listing API</dt><dd className="text-white break-all">{app.apiBase}</dd></div>
+        <div><dt className="text-fg-faint text-xs">Contact</dt><dd className="text-white break-all">{app.contactName ? `${app.contactName} · ` : ''}{app.contactEmail}</dd></div>
+        <div><dt className="text-fg-faint text-xs">Market</dt><dd className="text-white">{app.country || '—'} · {app.currency || '—'}</dd></div>
       </dl>
-      {app.notes && <p className="text-white/70 text-sm bg-white/5 rounded-lg p-3 whitespace-pre-wrap">{app.notes}</p>}
+      {app.notes && <p className="text-fg-muted text-sm bg-white/5 rounded-tile p-3 whitespace-pre-wrap">{app.notes}</p>}
 
       <div className="space-y-2">
         <div className="flex items-center gap-2">
@@ -58,7 +58,7 @@ function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; 
         </div>
         <ul className="space-y-1">
           {(v?.issues ?? []).map((i, n) => (
-            <li key={n} className="flex gap-2 text-sm"><Badge tone={i.level === 'error' ? 'red' : 'amber'}>{i.level}</Badge><span className="text-white/80">{i.message}</span></li>
+            <li key={n} className="flex gap-2 text-sm"><Badge tone={i.level === 'error' ? 'red' : 'amber'}>{i.level}</Badge><span className="text-fg">{i.message}</span></li>
           ))}
         </ul>
       </div>
@@ -90,7 +90,7 @@ function ReviewModal({ app, onClose, onDone }: { app: PartnerApplicationRecord; 
           )}
         </>
       ) : (
-        app.reviewNote && <p className="text-white/60 text-sm">Review note: {app.reviewNote}</p>
+        app.reviewNote && <p className="text-fg-muted text-sm">Review note: {app.reviewNote}</p>
       )}
     </FormModal>
   );
@@ -127,10 +127,10 @@ export default function PartnerApplicationsPage() {
           <tbody>
             {data.applications.map((a) => (
               <tr key={a.id}>
-                <Td><p className="text-white font-medium">{a.name}</p><p className="text-white/40 text-xs truncate max-w-[220px]">{a.baseUrl}</p></Td>
-                <Td><span className="text-white/70 text-xs break-all">{a.contactEmail}</span></Td>
+                <Td><p className="text-white font-medium">{a.name}</p><p className="text-fg-faint text-xs truncate max-w-[220px]">{a.baseUrl}</p></Td>
+                <Td><span className="text-fg-muted text-xs break-all">{a.contactEmail}</span></Td>
                 <Td>{a.verification?.ok ? <Badge tone="green">Passed</Badge> : <Badge tone="red">Failing</Badge>}</Td>
-                <Td className="text-white/50 text-xs whitespace-nowrap">{fmtDateTime(a.createdAt)}</Td>
+                <Td className="text-fg-muted text-xs whitespace-nowrap">{fmtDateTime(a.createdAt)}</Td>
                 <Td><Badge tone={TONE[a.status]}>{a.status}</Badge></Td>
                 <Td className="text-right"><Button onClick={() => setOpen(a)}>{a.status === 'pending' ? 'Review' : 'View'}</Button></Td>
               </tr>

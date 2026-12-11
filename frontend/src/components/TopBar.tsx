@@ -94,15 +94,15 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
     setSearchOpen(false);
   }
 
-  const menuItem = 'flex items-center gap-3 w-full px-4 py-2.5 text-sm text-white/90 hover:bg-white/5 text-left';
+  const menuItem = 'flex items-center gap-3 w-full px-4 py-2.5 text-sm font-medium text-fg hover:bg-white/5 text-left';
 
   return (
-    <header className="safe-top safe-left safe-right relative z-30 shrink-0 bg-neutral-950 border-b border-white/5">
-      <div className="mx-auto flex h-12 sm:h-14 max-w-5xl items-center gap-2 px-3">
+    <header className="safe-top safe-left safe-right relative z-30 shrink-0 bg-canvas border-b border-line">
+      <div className="mx-auto flex h-12 sm:h-14 w-full items-center gap-2 px-3 lg:px-5">
         {searchOpen ? (
           <>
             <div className="relative flex-1 min-w-0">
-              <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50" />
+              <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-faint" />
               <input
                 ref={inputRef}
                 value={query}
@@ -111,36 +111,36 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
                 autoComplete="off"
                 inputMode="search"
                 aria-label="Search videos"
-                className="w-full min-w-0 bg-white/10 text-white text-sm rounded-full pl-9 pr-9 py-2 outline-none placeholder:text-white/50"
+                className="w-full min-w-0 bg-raised ring-1 ring-line focus:ring-brand-orange/70 text-fg text-sm rounded-full pl-9 pr-9 py-2 outline-none placeholder:text-fg-faint"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-white/60"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-fg-muted"
                 >
                   <X size={16} />
                 </button>
               )}
             </div>
-            <button type="button" onClick={closeSearch} className="shrink-0 px-2 py-2 text-sm font-medium text-white/80">
+            <button type="button" onClick={closeSearch} className="shrink-0 px-2 py-2 text-sm font-semibold text-fg-muted hover:text-fg">
               Cancel
             </button>
           </>
         ) : (
           <>
-            <Link to="/" aria-label="Piitrade Videos home" className="flex items-center gap-2 shrink-0">
-              <span className="w-8 h-8 rounded-lg bg-brand-orange flex items-center justify-center text-white font-extrabold text-lg leading-none">
+            <Link to="/" aria-label="Piitrade Videos home" className="flex items-center gap-2 shrink-0 lg:hidden">
+              <span className="w-8 h-8 rounded-[10px] bg-brand-orange flex items-center justify-center text-white font-extrabold text-lg leading-none">
                 P
               </span>
-              <span className="hidden sm:inline text-white font-bold text-[15px] tracking-tight">
-                Piitrade <span className="text-white/50 font-semibold">Videos</span>
+              <span className="hidden sm:inline text-fg font-extrabold text-[15px] tracking-tight">
+                Piitrade <span className="text-fg-faint font-semibold">Videos</span>
               </span>
             </Link>
 
             {/* Latest / Trending live here, in the bar — never on the video. */}
-            <div role="tablist" aria-label="Feed" className="flex flex-1 items-center justify-center gap-5 sm:gap-8 min-w-0">
+            <div role="tablist" aria-label="Feed" className="flex flex-1 items-center justify-center gap-6 sm:gap-8 min-w-0">
               {TABS.map((tab) => {
                 const active = mode === tab.id;
                 return (
@@ -150,10 +150,10 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
                     role="tab"
                     aria-selected={active}
                     onClick={() => onModeChange(tab.id)}
-                    className={`relative h-12 sm:h-14 text-sm font-semibold ${active ? 'text-white' : 'text-white/50 hover:text-white/80'}`}
+                    className={`relative h-12 sm:h-14 px-1 text-[15px] font-bold ${active ? 'text-fg' : 'text-fg-faint hover:text-fg-muted'}`}
                   >
                     {tab.label}
-                    {active && <span className="absolute bottom-0 inset-x-0 h-0.5 rounded-full bg-brand-orange" />}
+                    {active && <span className="absolute bottom-0 inset-x-1 h-[3px] rounded-full bg-brand-orange" />}
                   </button>
                 );
               })}
@@ -163,16 +163,17 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search videos"
-              className="tap-target shrink-0 w-9 h-9 min-w-0 min-h-0 rounded-full flex items-center justify-center text-white/80 hover:bg-white/10"
+              className="tap-target shrink-0 h-9 w-9 min-w-0 min-h-0 rounded-full flex items-center justify-center gap-2 text-fg-muted hover:bg-white/10 hover:text-fg lg:w-56 lg:justify-start lg:px-3.5 lg:bg-raised lg:ring-1 lg:ring-line"
             >
-              <Search size={20} />
+              <Search size={19} />
+              <span className="hidden lg:inline text-sm text-fg-faint">Search</span>
             </button>
 
             <button
               type="button"
               onClick={onUploadClick}
               aria-label="Upload a video"
-              className="shrink-0 h-9 rounded-full bg-brand-orange text-white text-sm font-semibold flex items-center justify-center gap-1.5 w-9 sm:w-auto sm:px-4"
+              className="shrink-0 h-9 rounded-full bg-brand-orange text-white text-sm font-bold flex items-center justify-center gap-1.5 w-9 sm:w-auto sm:px-4 hover:brightness-110 hidden"
             >
               <Plus size={18} />
               <span className="hidden sm:inline">Upload</span>
@@ -185,11 +186,11 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
                 aria-label={unreadCount > 0 ? `Account menu, ${unreadCount} unread notifications` : 'Account menu'}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                className="relative w-9 h-9 rounded-full bg-white/10 border border-white/10 flex items-center justify-center"
+                className="relative w-9 h-9 rounded-full bg-raised ring-1 ring-line flex items-center justify-center"
               >
                 <Avatar src={profile.avatar} size={28} alt="Your profile" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-brand-orange text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-like text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-canvas">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -198,10 +199,10 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
               {menuOpen && (
                 <div
                   role="menu"
-                  className="animate-dialog-in absolute right-0 top-full mt-2 w-64 rounded-xl bg-neutral-900 border border-white/10 shadow-2xl shadow-black/60 py-1.5 overflow-hidden"
+                  className="animate-dialog-in absolute right-0 top-full mt-2 w-64 rounded-card bg-sheet ring-1 ring-line shadow-float py-1.5 overflow-hidden"
                 >
                   <Link role="menuitem" to="/profile" onClick={() => setMenuOpen(false)} className={menuItem}>
-                    <User size={18} className="text-white/50" /> Your profile
+                    <User size={18} className="text-fg-faint" /> Your profile
                   </Link>
                   <button
                     role="menuitem"
@@ -212,16 +213,16 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
                     }}
                     className={menuItem}
                   >
-                    <Bell size={18} className="text-white/50" />
+                    <Bell size={18} className="text-fg-faint" />
                     <span className="flex-1">Notifications</span>
                     {unreadCount > 0 && (
-                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-brand-orange text-white text-[11px] font-bold flex items-center justify-center">
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-like text-white text-[11px] font-bold flex items-center justify-center">
                         {unreadCount > 9 ? '9+' : unreadCount}
                       </span>
                     )}
                   </button>
                   <Link role="menuitem" to="/discover" onClick={() => setMenuOpen(false)} className={menuItem}>
-                    <Compass size={18} className="text-white/50" /> Discover creators
+                    <Compass size={18} className="text-fg-faint" /> Discover creators
                   </Link>
                   <button
                     role="menuitem"
@@ -232,41 +233,41 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
                     }}
                     className={menuItem}
                   >
-                    <SettingsIcon size={18} className="text-white/50" /> Settings
+                    <SettingsIcon size={18} className="text-fg-faint" /> Settings
                   </button>
 
-                  <div className="my-1.5 border-t border-white/10" />
-                  <p className="px-4 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-white/35">On piitrade.com</p>
+                  <div className="my-1.5 border-t border-line" />
+                  <p className="px-4 pt-1 pb-1 text-xs font-semibold text-fg-faint">On piitrade.com</p>
                   <a role="menuitem" href={piitradeUrl('/listings')} target="_blank" rel="noopener noreferrer" className={menuItem}>
                     <Store size={18} className="text-brand-orange" />
                     <span className="flex-1">Browse listings</span>
-                    <ExternalLink size={14} className="text-white/30" />
+                    <ExternalLink size={14} className="text-fg-faint" />
                   </a>
                   <a role="menuitem" href={piitradeUrl('/listings/create')} target="_blank" rel="noopener noreferrer" className={menuItem}>
                     <PlusCircle size={18} className="text-brand-orange" />
                     <span className="flex-1">Sell something</span>
-                    <ExternalLink size={14} className="text-white/30" />
+                    <ExternalLink size={14} className="text-fg-faint" />
                   </a>
                   <a role="menuitem" href={piitradeUrl('/safety')} target="_blank" rel="noopener noreferrer" className={menuItem}>
                     <ShieldCheck size={18} className="text-brand-orange" />
                     <span className="flex-1">Safety tips</span>
-                    <ExternalLink size={14} className="text-white/30" />
+                    <ExternalLink size={14} className="text-fg-faint" />
                   </a>
 
-                  <div className="my-1.5 border-t border-white/10" />
+                  <div className="my-1.5 border-t border-line" />
                   <Link role="menuitem" to="/partners" onClick={() => setMenuOpen(false)} className={menuItem}>
                     <Handshake size={18} className="text-brand-orange" />
                     <span className="flex-1">Partner with us</span>
                   </Link>
 
-                  <div className="mt-1.5 border-t border-white/10 px-4 pt-2 pb-1.5 flex items-center gap-3 text-[11px] text-white/35">
-                    <Link to="/legal/terms" onClick={() => setMenuOpen(false)} className="hover:text-white/60">
+                  <div className="mt-1.5 border-t border-line px-4 pt-2 pb-1.5 flex items-center gap-3 text-xs text-fg-faint">
+                    <Link to="/legal/terms" onClick={() => setMenuOpen(false)} className="hover:text-fg-muted">
                       Terms
                     </Link>
-                    <Link to="/legal/privacy" onClick={() => setMenuOpen(false)} className="hover:text-white/60">
+                    <Link to="/legal/privacy" onClick={() => setMenuOpen(false)} className="hover:text-fg-muted">
                       Privacy
                     </Link>
-                    <Link to="/legal/dmca" onClick={() => setMenuOpen(false)} className="hover:text-white/60">
+                    <Link to="/legal/dmca" onClick={() => setMenuOpen(false)} className="hover:text-fg-muted">
                       Copyright
                     </Link>
                   </div>

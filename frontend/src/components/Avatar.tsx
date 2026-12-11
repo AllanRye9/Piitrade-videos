@@ -26,7 +26,7 @@ export default function Avatar({ src, size = 32, className = '', alt = '' }: Pro
       {resolved ? (
         <img src={resolved} alt={alt} className="w-full h-full object-cover" />
       ) : (
-        <CircleUserRound size={Math.round(size * 0.72)} className="text-white/50" />
+        <CircleUserRound size={Math.round(size * 0.72)} className="text-fg-muted" />
       )}
     </div>
   );

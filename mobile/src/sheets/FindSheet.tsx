@@ -126,7 +126,7 @@ export default function FindSheet({ initialQuery, videoId, positionMs }: { initi
       )}
       {!loading && shot && (
         <View style={styles.shot}>
-          {shot.frame ? <Image source={{ uri: shot.frame }} style={styles.shotImg} contentFit="cover" /> : null}
+          {shot.frame ? <Image source={{ uri: shot.frame }} style={styles.shotImg} contentFit="contain" /> : null}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.shotTitle}>
               {shot.source === 'frame' && shot.identification ? `Looks like “${shot.identification}”` : 'Searched by the video’s title'}
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   scan: { flexDirection: 'row', alignItems: 'center', gap: space.md, justifyContent: 'center', marginTop: 40, paddingHorizontal: space.xl },
   scanText: { color: colors.textMuted, fontSize: 14 },
   shot: { flexDirection: 'row', gap: space.md, alignItems: 'center', marginHorizontal: space.lg, marginBottom: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
-  shotImg: { width: 56, height: 56, borderRadius: radius.sm, backgroundColor: colors.surfaceHigh },
+  shotImg: { width: 56, height: 56, borderRadius: radius.sm, backgroundColor: colors.stage },
   shotTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
   browse: { alignItems: 'center', padding: space.lg },
   browseText: { color: colors.brandSoft, fontWeight: '700' },

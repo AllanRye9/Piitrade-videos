@@ -32,19 +32,19 @@ export default function UploadStatus({ onUploadAgain }: Props) {
     <div
       role="status"
       aria-live="polite"
-      className="animate-status-in safe-top fixed left-1/2 top-3 z-[60] w-[calc(100%-1.5rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 shadow-2xl shadow-black/50 backdrop-blur"
+      className="animate-status-in safe-top fixed left-1/2 top-3 z-[60] w-[calc(100%-1.5rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-card border border-line bg-sheet/95 shadow-2xl shadow-black/50 backdrop-blur"
     >
       <div className="flex items-center gap-3 px-4 py-3">
         <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10">
           {s.phase === 'uploading' && <UploadCloud size={18} className="text-brand-amber animate-pulse" />}
           {s.phase === 'processing' && <Loader2 size={18} className="text-brand-amber animate-spin" />}
           {s.phase === 'done' && <CheckCircle2 size={20} className="animate-status-pop text-emerald-400" />}
-          {s.phase === 'error' && <AlertCircle size={20} className="text-red-400" />}
+          {s.phase === 'error' && <AlertCircle size={20} className="text-like" />}
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-white">{label}</p>
-          <p className="truncate text-xs text-white/50">
+          <p className="truncate text-xs text-fg-muted">
             {s.phase === 'error' ? s.error : s.title || 'Untitled'}
           </p>
         </div>
@@ -66,7 +66,7 @@ export default function UploadStatus({ onUploadAgain }: Props) {
           </button>
         )}
         {!busy && (
-          <button type="button" onClick={dismissUpload} aria-label="Dismiss" className="shrink-0 text-white/50">
+          <button type="button" onClick={dismissUpload} aria-label="Dismiss" className="shrink-0 text-fg-muted">
             <X size={18} />
           </button>
         )}

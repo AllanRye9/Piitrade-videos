@@ -10,27 +10,30 @@ import CommentModal from './CommentModal';
 import ProductChips from '../products/ProductChips';
 import SavedItemsPanel from '../products/SavedItemsPanel';
 import ProductsPanel from '../products/ProductsPanel';
-import { activeProducts, frameFit, frameRect } from '../products/productLogic';
+import { activeProducts, frameRect } from '../products/productLogic';
+import type { FrameFit } from '../products/productLogic';
+import Avatar from '../../components/Avatar';
 import { track } from '../../lib/analytics';
 import type { VisualSearchResult } from '../../lib/types';
 import { getMuted, setMuted as setSharedMuted, subscribeMuted } from '../../lib/soundPreference';
 import { renderWatermarkedVideo, triggerBlobDownload } from './videoWatermark';
 import { Heart, MessageCircle, Search, Download, Volume2, VolumeX, Play, Share2, MoreHorizontal } from 'lucide-react';
+import { compactCount } from '../../lib/format';
 
 interface Props {
   video: Video;
   active: boolean;
+  /**
+   * Desktop only: put the action rail beside the picture instead of on it, so nothing but the caption
+   * overlaps the video. Only the feed passes this (it has the room); previews and permalinks keep the
+   * rail inside the card.
+   */
+  railOutside?: boolean;
 }
 
 // How long the video must be pressed and held before the long-press
 // download control fires.
 const LONG_PRESS_MS = 3000;
-
-function formatCount(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
-}
 
 const HASHTAG_TOKEN = /#([a-z0-9_]{1,30})/gi;
 
@@ -61,7 +64,7 @@ function linkifyHashtags(text: string): React.ReactNode[] {
   return parts;
 }
 
-export default function VideoCard({ video, active }: Props) {
+export default function VideoCard({ video, active, railOutside = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(true);
   // Shared across every VideoCard (see soundPreference.ts) so unmuting
@@ -204,8 +207,10 @@ export default function VideoCard({ video, active }: Props) {
     .map((p) => p.id)
     .join(',');
   const visibleProducts = useMemo(() => (activeKey ? sortedProducts.filter((p) => activeKey.split(',').includes(p.id)) : []), [activeKey, sortedProducts]);
-  // Fill the card only when little is cropped; show landscape/square clips whole (see frameFit).
-  const fit = useMemo(() => frameFit(box.w, box.h, box.vw, box.vh), [box]);
+  // Display standard: a video is ALWAYS shown whole (object-contain) at its own aspect ratio — never
+  // zoomed or cropped to fill the card — so the picture keeps the quality it was stored at. Bars are
+  // true black (or a dimmed blur of the poster) and the product hotspots are placed with the same fit.
+  const fit: FrameFit = 'contain';
   const frame = useMemo(() => frameRect(box.w, box.h, box.vw, box.vh, fit), [box, fit]);
 
   // ---- Viewing analytics (feeds the "do tags hurt viewing?" guardrail) ----
@@ -585,224 +590,230 @@ export default function VideoCard({ video, active }: Props) {
   }, []);
 
   const hasLongDescription = Boolean(video.description) && video.description.length > 70;
+  const poster = mediaUrl(video.poster);
+
+  // Round, softly translucent buttons: readable on any frame without a heavy shade.
+  const railBtn =
+    'tap-target flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm hover:bg-black/50 lg:bg-white/10 lg:hover:bg-white/20';
+  const railCount = 'mt-1 text-[12px] font-bold text-white drop-shadow lg:text-fg';
 
   return (
-    <div className="relative h-full w-full snap-start flex items-center justify-center bg-black overflow-hidden">
-      <video
-        ref={videoRef}
-        src={mediaUrl(video.url)}
-        poster={mediaUrl(video.poster)}
-        loop
-        muted={muted}
-        playsInline
-        crossOrigin="anonymous"
-        onClick={handleVideoClick}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onLoadedMetadata={(e) => {
-          const el = e.currentTarget;
-          setBox((b) => ({ ...b, vw: el.videoWidth, vh: el.videoHeight }));
-        }}
-        onTimeUpdate={(e) => {
-          const el = e.currentTarget;
-          if (el.duration > 0) setProgress(el.currentTime / el.duration);
-          // Only worth a re-render when there are tags whose window could open or close.
-          if (products.length > 0) setCurrentMs(Math.round(el.currentTime * 1000));
-        }}
-        className={`h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`}
-      />
+    <div className="relative h-full w-full snap-start">
+      {/* The stage clips everything that belongs ON the picture. The action rail is a sibling (below) so
+          that, on desktop, it can sit outside the stage. */}
+      <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-stage lg:rounded-card">
+        {/* Dimmed blur of the poster fills any empty bars; the video itself is never scaled to cover. */}
+        {poster && <img src={poster} alt="" aria-hidden="true" className="media-backdrop" />}
+        <video
+          ref={videoRef}
+          src={mediaUrl(video.url)}
+          poster={poster}
+          loop
+          muted={muted}
+          playsInline
+          crossOrigin="anonymous"
+          onClick={handleVideoClick}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onLoadedMetadata={(e) => {
+            const el = e.currentTarget;
+            setBox((b) => ({ ...b, vw: el.videoWidth, vh: el.videoHeight }));
+          }}
+          onTimeUpdate={(e) => {
+            const el = e.currentTarget;
+            if (el.duration > 0) setProgress(el.currentTime / el.duration);
+            // Only worth a re-render when there are tags whose window could open or close.
+            if (products.length > 0) setCurrentMs(Math.round(el.currentTime * 1000));
+          }}
+          className="relative h-full w-full object-contain"
+        />
 
-      {/* Soft bottom shade so the caption and action icons stay legible
-          on bright frames. Shorter than before — the video is the
-          point, so the shade only covers the caption area. */}
-      <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
+        {/* Soft bottom shade so the caption stays legible on bright frames. */}
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/75 via-black/25 to-transparent pointer-events-none" />
 
-      {!playing && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-16 h-16 rounded-full bg-black/40 flex items-center justify-center text-white">
-            <Play size={28} fill="currentColor" strokeWidth={0} className="ml-1" />
+        {!playing && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm">
+              <Play size={30} fill="currentColor" strokeWidth={0} className="ml-1" />
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* Long-press-to-download ring — fills over LONG_PRESS_MS while
-          the video is held, giving visible feedback for the gesture. */}
-      {holdProgress > 0 && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <svg width="72" height="72" viewBox="0 0 72 72" className="drop-shadow-lg">
-            <circle cx="36" cy="36" r="30" fill="rgba(0,0,0,0.35)" />
-            <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="4" />
-            <circle
-              cx="36"
-              cy="36"
-              r="30"
-              fill="none"
-              stroke="url(#piitradeHoldGradient)"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeDasharray={2 * Math.PI * 30}
-              strokeDashoffset={2 * Math.PI * 30 * (1 - holdProgress)}
-              transform="rotate(-90 36 36)"
-            />
-            <defs>
-              <linearGradient id="piitradeHoldGradient" x1="0" y1="0" x2="72" y2="72">
-                <stop offset="0%" stopColor="#F55906" />
-                <stop offset="100%" stopColor="#FFB347" />
-              </linearGradient>
-            </defs>
-            <foreignObject x="6" y="6" width="60" height="60">
-              <div className="w-full h-full flex items-center justify-center text-white">
-                <Download size={22} />
-              </div>
-            </foreignObject>
-          </svg>
-        </div>
-      )}
-
-      {/* Watermark render progress — shown while the branded copy is
-          being produced after either the button or the long-press. */}
-      {downloading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 pointer-events-none">
-          <span className="text-white text-xs font-semibold tracking-wide">Processing download…</span>
-          <div className="w-40 h-1.5 rounded-full bg-white/20 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-brand-orange to-brand-amber transition-all"
-              style={{ width: `${Math.round(downloadProgress * 100)}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Brief branded confirmation once a watermarked download completes. */}
-      {downloadFlash && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="animate-pulse bg-black/60 rounded-full px-4 py-2 flex items-center gap-2 text-white text-xs font-semibold">
-            <Download size={14} className="text-brand-amber" /> Saved with piitrade.com watermark
-          </div>
-        </div>
-      )}
-
-      {shareFlash && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="bg-black/60 rounded-full px-4 py-2 flex items-center gap-2 text-white text-xs font-semibold">
-            <Share2 size={14} className="text-brand-amber" /> {shareFlash === 'copied' ? 'Link copied' : 'Shared'}
-          </div>
-        </div>
-      )}
-
-      {/* The header now sits OUTSIDE the video stage (see App.tsx), so the
-          mute button can live in the video's own top corner instead of
-          being pushed down to clear overlaid controls. */}
-      <button
-        type="button"
-        onClick={toggleMute}
-        aria-label={muted ? 'Unmute video' : 'Mute video'}
-        className="tap-target absolute top-3 right-3 text-white bg-black/35 rounded-full flex items-center justify-center"
-      >
-        {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
-      </button>
-
-      {active && showSoundHint && (
-        <div className="absolute top-3 right-16 flex items-center pointer-events-none animate-pulse" aria-hidden="true">
-          <span className="bg-black/60 text-white text-xs font-medium rounded-full px-3 py-1.5 whitespace-nowrap">
-            Tap for sound 🔊
-          </span>
-        </div>
-      )}
-
-      {/* Shop tags for the current moment (shoppable moments). */}
-      <ProductChips products={visibleProducts} frame={frame} saved={savedIds} onTap={onTagTap} />
-      {productNote && (
-        <div role="status" className="absolute left-1/2 top-16 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white">
-          {productNote}
-        </div>
-      )}
-
-      {/* Caption: creator, title, and the description only on demand. */}
-      <div className="safe-left safe-bottom absolute left-3 right-16 bottom-4 text-white">
-        {video.uploader && (
-          <Link
-            to={`/u/${video.uploader.handle}`}
-            onClick={(e) => e.stopPropagation()}
-            className="inline-block text-sm font-semibold text-white drop-shadow mb-0.5 hover:underline"
-          >
-            @{video.uploader.displayName || video.uploader.handle}
-          </Link>
         )}
-        <p className="text-sm drop-shadow break-words line-clamp-2">{linkifyHashtags(video.title)}</p>
-        {video.description && (
-          <>
-            <p className={`text-xs text-white/80 mt-1 drop-shadow ${expanded ? '' : 'line-clamp-1'}`}>
-              {linkifyHashtags(video.description)}
-            </p>
-            {(hasLongDescription || expanded) && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((v) => !v);
-                }}
-                className="text-[11px] font-semibold text-white/70 mt-0.5"
-              >
-                {expanded ? 'less' : 'more'}
-              </button>
-            )}
-          </>
+
+        {/* Long-press-to-download ring — fills over LONG_PRESS_MS while the video is held. */}
+        {holdProgress > 0 && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <svg width="72" height="72" viewBox="0 0 72 72" className="drop-shadow-lg">
+              <circle cx="36" cy="36" r="30" fill="rgba(0,0,0,0.45)" />
+              <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="4" />
+              <circle
+                cx="36"
+                cy="36"
+                r="30"
+                fill="none"
+                stroke="url(#piitradeHoldGradient)"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 30}
+                strokeDashoffset={2 * Math.PI * 30 * (1 - holdProgress)}
+                transform="rotate(-90 36 36)"
+              />
+              <defs>
+                <linearGradient id="piitradeHoldGradient" x1="0" y1="0" x2="72" y2="72">
+                  <stop offset="0%" stopColor="#F55906" />
+                  <stop offset="100%" stopColor="#FFB347" />
+                </linearGradient>
+              </defs>
+              <foreignObject x="6" y="6" width="60" height="60">
+                <div className="w-full h-full flex items-center justify-center text-white">
+                  <Download size={22} />
+                </div>
+              </foreignObject>
+            </svg>
+          </div>
+        )}
+
+        {/* Watermark render progress. */}
+        {downloading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 backdrop-blur-[2px] pointer-events-none">
+            <span className="text-white text-sm font-bold">Preparing your download…</span>
+            <div className="w-44 h-1.5 rounded-full bg-white/20 overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-brand-orange to-brand-amber transition-all" style={{ width: `${Math.round(downloadProgress * 100)}%` }} />
+            </div>
+          </div>
+        )}
+
+        {downloadFlash && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="animate-pulse bg-black/65 backdrop-blur rounded-full px-4 py-2.5 flex items-center gap-2 text-white text-sm font-bold">
+              <Download size={15} className="text-brand-amber" /> Saved with piitrade.com watermark
+            </div>
+          </div>
+        )}
+
+        {shareFlash && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="bg-black/65 backdrop-blur rounded-full px-4 py-2.5 flex items-center gap-2 text-white text-sm font-bold">
+              <Share2 size={15} className="text-brand-amber" /> {shareFlash === 'copied' ? 'Link copied' : 'Shared'}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={toggleMute}
+          aria-label={muted ? 'Unmute video' : 'Mute video'}
+          className="tap-target absolute top-3 right-3 text-white bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center"
+        >
+          {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+        </button>
+
+        {active && showSoundHint && (
+          <div className="absolute top-3.5 right-16 flex items-center pointer-events-none animate-pulse" aria-hidden="true">
+            <span className="bg-black/65 text-white text-xs font-semibold rounded-full px-3 py-1.5 whitespace-nowrap">Tap for sound</span>
+          </div>
+        )}
+
+        {/* Shop tags for the current moment (shoppable moments). */}
+        <ProductChips products={visibleProducts} frame={frame} saved={savedIds} onTap={onTagTap} />
+        {productNote && (
+          <div role="status" className="absolute left-1/2 top-16 -translate-x-1/2 rounded-full bg-black/80 px-3.5 py-2 text-xs font-semibold text-white">
+            {productNote}
+          </div>
+        )}
+
+        {/* Caption: creator, title, and the description only on demand. */}
+        <div className={`safe-left safe-bottom absolute left-3.5 bottom-4 text-white ${railOutside ? 'right-16 lg:right-4' : 'right-16'}`}>
+          {video.uploader && (
+            <Link
+              to={`/u/${video.uploader.handle}`}
+              onClick={(e) => e.stopPropagation()}
+              className="mb-2 inline-flex max-w-full items-center gap-2 hover:opacity-90"
+            >
+              <Avatar src={video.uploader.avatar} size={30} alt="" className="ring-1 ring-white/40" />
+              <span className="truncate text-[15px] font-extrabold drop-shadow">@{video.uploader.displayName || video.uploader.handle}</span>
+            </Link>
+          )}
+          <p className="text-[14px] leading-snug font-medium drop-shadow break-words line-clamp-2">{linkifyHashtags(video.title)}</p>
+          {video.description && (
+            <>
+              <p className={`text-[13px] leading-snug text-white/85 mt-1 drop-shadow ${expanded ? '' : 'line-clamp-1'}`}>{linkifyHashtags(video.description)}</p>
+              {(hasLongDescription || expanded) && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpanded((v) => !v);
+                  }}
+                  className="text-xs font-bold text-white/75 mt-0.5"
+                >
+                  {expanded ? 'Show less' : 'Show more'}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Thin playback line along the bottom edge of the stage. */}
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20 pointer-events-none">
+          <div className="h-full bg-brand-orange" style={{ width: `${progress * 100}%` }} />
+        </div>
+
+        {showCrop && videoRef.current && (
+          <CropOverlay videoEl={videoRef.current} onCancel={resumeWatching} onCropped={handleCropped} onManualSearch={openManualSearch} />
         )}
       </div>
 
-      {/* Action rail — down from seven stacked buttons to five. Favorite,
-          Download and Report moved into the More sheet. */}
-      <div className="safe-right safe-bottom absolute right-2 bottom-4 flex flex-col items-center gap-3 drop-shadow-md">
-        <button
-          type="button"
-          onClick={handleLike}
-          aria-label={liked ? 'Unlike' : 'Like'}
-          aria-pressed={liked}
-          className="tap-target flex flex-col items-center justify-center text-white"
-        >
-          <Heart
-            size={26}
-            className={`transition-transform ${liked ? 'scale-110 text-brand-orange' : ''}`}
-            fill={liked ? 'currentColor' : 'none'}
-            strokeWidth={liked ? 0 : 2}
-          />
-          <span className="text-[11px] mt-0.5">{formatCount(likes)}</span>
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowComments(true);
-          }}
-          aria-label="View comments"
-          className="tap-target flex flex-col items-center justify-center text-white"
-        >
-          <MessageCircle size={26} />
-          <span className="text-[11px] mt-0.5">{formatCount(commentCount)}</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleShare}
-          aria-label="Share this video"
-          className="tap-target flex flex-col items-center justify-center text-white"
-        >
-          <Share2 size={26} />
-          <span className="text-[11px] mt-0.5">{formatCount(shareCount)}</span>
-        </button>
-        <button
-          type="button"
-          onClick={openCrop}
-          aria-label="Find what you see on Piitrade"
-          className="flex flex-col items-center justify-center text-white relative"
-        >
-          <span className="w-11 h-11 rounded-full bg-brand-orange flex items-center justify-center shadow-lg shadow-black/30">
-            <Search size={22} />
-          </span>
-          <span className="text-[11px] mt-0.5 font-semibold">Find</span>
-        </button>
+      {/* Action rail: like, comment, share, Find, more. On the picture on phones; beside it on desktop
+          when `railOutside` is set. */}
+      <div
+        className={`safe-right safe-bottom absolute flex flex-col items-center gap-3.5 ${
+          railOutside ? 'right-2 bottom-4 lg:right-auto lg:left-full lg:ml-4 lg:bottom-2' : 'right-2 bottom-4'
+        }`}
+      >
+        <div className="flex flex-col items-center">
+          <button type="button" onClick={handleLike} aria-label={liked ? 'Unlike' : 'Like'} aria-pressed={liked} className={railBtn}>
+            <Heart
+              size={24}
+              className={liked ? 'animate-heart-pop text-like' : ''}
+              fill={liked ? 'currentColor' : 'none'}
+              strokeWidth={liked ? 0 : 2.2}
+            />
+          </button>
+          <span className={railCount}>{compactCount(likes)}</span>
+        </div>
+        <div className="flex flex-col items-center">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowComments(true);
+            }}
+            aria-label="View comments"
+            className={railBtn}
+          >
+            <MessageCircle size={24} strokeWidth={2.2} />
+          </button>
+          <span className={railCount}>{compactCount(commentCount)}</span>
+        </div>
+        <div className="flex flex-col items-center">
+          <button type="button" onClick={handleShare} aria-label="Share this video" className={railBtn}>
+            <Share2 size={23} strokeWidth={2.2} />
+          </button>
+          <span className={railCount}>{compactCount(shareCount)}</span>
+        </div>
+        <div className="flex flex-col items-center">
+          <button
+            type="button"
+            onClick={openCrop}
+            aria-label="Find what you see on Piitrade"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-orange text-white shadow-lg shadow-black/40 ring-2 ring-white/25 hover:brightness-110"
+          >
+            <Search size={22} strokeWidth={2.6} />
+          </button>
+          <span className="mt-1 text-[12px] font-extrabold text-white drop-shadow lg:text-fg">Find</span>
+        </div>
         <button
           type="button"
           onClick={(e) => {
@@ -810,28 +821,20 @@ export default function VideoCard({ video, active }: Props) {
             setShowMore(true);
           }}
           aria-label="More actions"
-          className="tap-target flex items-center justify-center text-white"
+          className={railBtn}
         >
-          <MoreHorizontal size={26} />
+          <MoreHorizontal size={24} />
         </button>
 
-        {/* One-time hint, shown ABOVE the whole rail (clear video, nothing
-            to cover) rather than beside Find, where it landed on the caption
-            or on the Share count depending on screen size. */}
+        {/* One-time hint, shown ABOVE the rail rather than beside it so it never lands on the caption. */}
         {active && showSearchHint && (
           <span
-            className="absolute bottom-full right-0 mb-3 bg-black/70 text-white text-xs font-medium rounded-full px-3 py-1.5 whitespace-nowrap animate-pulse pointer-events-none"
+            className="absolute bottom-full right-0 mb-3 bg-black/75 text-white text-xs font-semibold rounded-full px-3 py-1.5 whitespace-nowrap animate-pulse pointer-events-none"
             aria-hidden="true"
           >
-            Tap Find to see it on Piitrade ↓
+            Tap Find to see it on Piitrade
           </span>
         )}
-      </div>
-
-      {/* Thin playback line along the bottom edge — useful for a
-          60-second clip, and takes almost no room. */}
-      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/20 pointer-events-none">
-        <div className="h-full bg-brand-orange" style={{ width: `${progress * 100}%` }} />
       </div>
 
       {showMore && (
@@ -849,14 +852,6 @@ export default function VideoCard({ video, active }: Props) {
         />
       )}
 
-      {showCrop && videoRef.current && (
-        <CropOverlay
-          videoEl={videoRef.current}
-          onCancel={resumeWatching}
-          onCropped={handleCropped}
-          onManualSearch={openManualSearch}
-        />
-      )}
       {showResults && (
         <SearchResultsPanel
           loading={searchLoading}
@@ -872,9 +867,7 @@ export default function VideoCard({ video, active }: Props) {
       )}
       {showSaved && <SavedItemsPanel onClose={() => setShowSaved(false)} />}
       {showPins && <ProductsPanel video={video} onSaved={() => void reloadProducts()} onClose={() => setShowPins(false)} />}
-      {showComments && (
-        <CommentModal videoId={video.id} onClose={() => setShowComments(false)} onCommentPosted={setCommentCount} />
-      )}
+      {showComments && <CommentModal videoId={video.id} onClose={() => setShowComments(false)} onCommentPosted={setCommentCount} />}
     </div>
   );
 }

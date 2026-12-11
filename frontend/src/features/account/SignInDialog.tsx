@@ -34,7 +34,7 @@ export default function SignInDialog() {
         type="button"
         onClick={() => setOpen(false)}
         aria-label="Close sign-in and keep watching"
-        className="tap-target fixed top-3 right-3 z-10 flex items-center justify-center text-white/70 hover:text-white"
+        className="tap-target fixed top-3 right-3 z-10 flex items-center justify-center text-fg-muted hover:text-white"
       >
         <X size={24} />
       </button>

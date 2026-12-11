@@ -126,7 +126,7 @@ export default function UploadStatus() {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.md, right: space.md, zIndex: 60 },
-  card: { backgroundColor: 'rgba(28,28,30,0.97)', borderRadius: radius.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 14 },
+  card: { backgroundColor: 'rgba(38,33,28,0.97)', borderRadius: radius.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, paddingHorizontal: space.lg },
   badge: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   title: { color: colors.text, fontSize: 15, fontWeight: '800' },

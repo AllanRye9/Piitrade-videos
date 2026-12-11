@@ -16,7 +16,7 @@ function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean
       <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className={cx('relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors', checked ? 'bg-brand-orange' : 'bg-white/15')}>
         <span className={cx('absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform', checked && 'translate-x-5')} />
       </button>
-      <span className="min-w-0"><span className="block text-white text-sm font-medium">{label}</span>{hint && <span className="block text-white/45 text-xs mt-0.5">{hint}</span>}</span>
+      <span className="min-w-0"><span className="block text-white text-sm font-medium">{label}</span>{hint && <span className="block text-fg-faint text-xs mt-0.5">{hint}</span>}</span>
     </label>
   );
 }
@@ -79,7 +79,7 @@ function AdjustDialog({ handle, onClose, onDone }: { handle?: string; onClose: (
   const [note, setNote] = useState('');
   return (
     <FormModal title="Adjust points" submitLabel="Apply" onClose={onClose} onSubmit={async () => { await adminApi.adjustPoints({ handle: h.trim(), points: Number(points), note: note.trim() }); toast('Points adjusted'); onDone(); }}>
-      <p className="text-white/60 text-sm">For corrections and goodwill. It is recorded under your name and the creator is told.</p>
+      <p className="text-fg-muted text-sm">For corrections and goodwill. It is recorded under your name and the creator is told.</p>
       <Field label="Creator’s @handle"><input required value={h} onChange={(e) => setH(e.target.value)} className={inputCls} placeholder="@maria" /></Field>
       <Field label="Points" hint="Use a minus sign to remove, for example -20. Balances can’t go below zero."><input required type="number" step={1} value={points} onChange={(e) => setPoints(e.target.value)} className={inputCls} /></Field>
       <Field label="Reason (the creator will see this)"><textarea required minLength={3} rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={inputCls} /></Field>
@@ -105,7 +105,7 @@ function Balances({ onAdjust }: { onAdjust: (h: string) => void }) {
               <tr key={h.sessionId}>
                 <Td className="text-white font-medium">{h.handle ? `@${h.handle}` : '—'}</Td>
                 <Td className="tabular-nums">{fmtNum(h.available)}</Td>
-                <Td className="tabular-nums text-white/60">{fmtNum(h.pending)}</Td>
+                <Td className="tabular-nums text-fg-muted">{fmtNum(h.pending)}</Td>
                 <Td className="text-right">{can('points.manage') && h.handle && <Button size="sm" onClick={() => onAdjust(h.handle!)}>Adjust</Button>}</Td>
               </tr>
             ))}
@@ -147,9 +147,9 @@ function Ledger() {
                 <tr key={e.id}>
                   <Td className="whitespace-nowrap">{fmtDateTime(e.createdAt)}</Td>
                   <Td className="text-white">{e.creator ? `@${e.creator}` : '—'}</Td>
-                  <Td><p className="text-white/85">{KIND[e.kind]}</p>{(e.note || e.adminEmail) && <p className="text-white/40 text-xs max-w-[280px] truncate">{e.note}{e.adminEmail ? ` · ${e.adminEmail}` : ''}</p>}</Td>
+                  <Td><p className="text-fg">{KIND[e.kind]}</p>{(e.note || e.adminEmail) && <p className="text-fg-faint text-xs max-w-[280px] truncate">{e.note}{e.adminEmail ? ` · ${e.adminEmail}` : ''}</p>}</Td>
                   <Td className={cx('tabular-nums font-semibold', e.points < 0 ? 'text-red-300' : 'text-emerald-300')}>{e.points > 0 ? '+' : ''}{e.points}</Td>
-                  <Td><Badge tone={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge>{e.status === 'pending' && e.availableAt && <p className="text-white/35 text-xs mt-1">Usable {fmtDateTime(e.availableAt)}</p>}</Td>
+                  <Td><Badge tone={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge>{e.status === 'pending' && e.availableAt && <p className="text-fg-faint text-xs mt-1">Usable {fmtDateTime(e.availableAt)}</p>}</Td>
                   <Td className="text-right whitespace-nowrap">
                     {manage && e.kind === 'earn' && e.status === 'pending' && <Button size="sm" onClick={async () => { try { await adminApi.releasePoints(e.id); toast('Released'); reload(); } catch (err) { toast(errorMessage(err, 'Could not release'), 'error'); } }}>Release now</Button>}
                     {manage && e.kind === 'earn' && e.status !== 'void' && <Button size="sm" variant="danger" className="ml-1.5" onClick={() => { setNote(''); setReverse(e); }}>Take back</Button>}
@@ -163,7 +163,7 @@ function Ledger() {
       ))}
       {reverse && (
         <FormModal title="Take back earned points" submitLabel="Take back" onClose={() => setReverse(null)} onSubmit={async () => { await adminApi.reversePoints(reverse.id, note.trim()); toast('Points taken back'); reload(); }}>
-          <p className="text-white/60 text-sm">{reverse.points} points {reverse.creator ? `earned by @${reverse.creator}` : ''} will be {reverse.status === 'pending' ? 'cancelled' : 'removed'}. If they have already been used the balance can go below zero.</p>
+          <p className="text-fg-muted text-sm">{reverse.points} points {reverse.creator ? `earned by @${reverse.creator}` : ''} will be {reverse.status === 'pending' ? 'cancelled' : 'removed'}. If they have already been used the balance can go below zero.</p>
           <Field label="Reason"><textarea required minLength={3} rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={inputCls} autoFocus /></Field>
         </FormModal>
       )}

@@ -71,33 +71,33 @@ function UserDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
             <MiniAvatar src={mediaUrl(u.avatar)} name={u.displayName || u.handle || u.email} size={56} />
             <div className="min-w-0">
               <p className="text-white font-semibold truncate">{u.displayName || u.handle || u.email}</p>
-              <p className="text-white/50 text-sm truncate">{u.handle ? `@${u.handle} · ` : ''}{u.email}</p>
+              <p className="text-fg-muted text-sm truncate">{u.handle ? `@${u.handle} · ` : ''}{u.email}</p>
             </div>
             <div className="ml-auto"><Badge tone={u.status === 'active' ? 'green' : 'red'}>{u.status === 'active' ? 'Active' : 'Suspended'}</Badge></div>
           </div>
-          {u.bio && <p className="text-white/70 text-sm">{u.bio}</p>}
+          {u.bio && <p className="text-fg-muted text-sm">{u.bio}</p>}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             {[['Videos', u.videoCount ?? 0], ['Comments', u.commentCount], ['Followers', u.followers], ['Following', u.following]].map(([l, v]) => (
-              <div key={l as string} className="bg-white/5 rounded-lg py-2">
+              <div key={l as string} className="bg-white/5 rounded-tile py-2">
                 <p className="text-white font-bold tabular-nums">{fmtNum(v as number)}</p>
-                <p className="text-white/40 text-[11px]">{l}</p>
+                <p className="text-fg-faint text-[11px]">{l}</p>
               </div>
             ))}
           </div>
-          <dl className="text-sm grid grid-cols-[110px_1fr] gap-y-1.5 text-white/75">
-            <dt className="text-white/40">Location</dt><dd>{u.location?.name ?? '—'}</dd>
-            <dt className="text-white/40">Joined</dt><dd>{fmtDate(u.createdAt)}</dd>
-            {u.suspendedAt && (<><dt className="text-white/40">Suspended</dt><dd>{fmtDate(u.suspendedAt)}</dd></>)}
+          <dl className="text-sm grid grid-cols-[110px_1fr] gap-y-1.5 text-fg-muted">
+            <dt className="text-fg-faint">Location</dt><dd>{u.location?.name ?? '—'}</dd>
+            <dt className="text-fg-faint">Joined</dt><dd>{fmtDate(u.createdAt)}</dd>
+            {u.suspendedAt && (<><dt className="text-fg-faint">Suspended</dt><dd>{fmtDate(u.suspendedAt)}</dd></>)}
           </dl>
           {u.recentVideos.length > 0 && (
             <div>
               <h3 className="text-white text-sm font-semibold mb-2">Recent videos</h3>
               <ul className="space-y-1.5">
                 {u.recentVideos.map((v) => (
-                  <li key={v.id} className="flex items-center gap-3 bg-white/5 rounded-lg px-3 py-2">
+                  <li key={v.id} className="flex items-center gap-3 bg-white/5 rounded-tile px-3 py-2">
                     <span className="w-8 h-11 rounded bg-white/10 overflow-hidden shrink-0">{v.poster && <img src={mediaUrl(v.poster)} alt="" className="w-full h-full object-cover" />}</span>
-                    <span className="flex-1 min-w-0 truncate text-sm text-white/85">{v.title || 'Untitled'}</span>
-                    <span className="text-white/40 text-xs tabular-nums">{fmtNum(v.views)} views</span>
+                    <span className="flex-1 min-w-0 truncate text-sm text-fg">{v.title || 'Untitled'}</span>
+                    <span className="text-fg-faint text-xs tabular-nums">{fmtNum(v.views)} views</span>
                   </li>
                 ))}
               </ul>
@@ -174,12 +174,12 @@ export default function UsersPage() {
                       <MiniAvatar src={mediaUrl(u.avatar)} name={u.displayName || u.handle || u.email} />
                       <span className="min-w-0">
                         <span className="block text-white font-medium truncate max-w-[180px] hover:underline">{u.displayName || u.handle || '—'}</span>
-                        {u.handle && <span className="block text-white/40 text-xs truncate">@{u.handle}</span>}
+                        {u.handle && <span className="block text-fg-faint text-xs truncate">@{u.handle}</span>}
                       </span>
                     </button>
                   </Td>
                   <Td className="max-w-[220px] truncate">{u.email}</Td>
-                  <Td className="whitespace-nowrap">{u.location?.name ?? <span className="text-white/35">—</span>}</Td>
+                  <Td className="whitespace-nowrap">{u.location?.name ?? <span className="text-fg-faint">—</span>}</Td>
                   <Td className="tabular-nums">{u.videoCount ?? 0}</Td>
                   <Td className="whitespace-nowrap">{fmtDate(u.createdAt)}</Td>
                   <Td><Badge tone={u.status === 'active' ? 'green' : 'red'}>{u.status === 'active' ? 'Active' : 'Suspended'}</Badge></Td>
@@ -237,7 +237,7 @@ export default function UsersPage() {
           }}
           onClose={() => setDeleting(null)}
         >
-          <label className="flex items-start gap-2 mt-4 text-sm text-white/75 select-none">
+          <label className="flex items-start gap-2 mt-4 text-sm text-fg-muted select-none">
             <input type="checkbox" checked={deleteContent} onChange={(e) => setDeleteContent(e.target.checked)} className="mt-0.5 accent-brand-orange" />
             <span>Also delete their {deleting.videoCount ?? 0} video(s), comments, follows and profile (otherwise their content stays online under their handle).</span>
           </label>

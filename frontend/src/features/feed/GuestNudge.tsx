@@ -45,23 +45,23 @@ export default function GuestNudge() {
   if (!visible) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
-      <div role="alert" className="animate-sheet-in pointer-events-auto w-full max-w-sm flex items-start gap-3 rounded-2xl bg-neutral-900/95 border border-white/10 p-4 shadow-2xl shadow-black/60 backdrop-blur">
+      <div role="alert" className="animate-sheet-in pointer-events-auto w-full max-w-sm flex items-start gap-3 rounded-card bg-sheet/95 border border-line p-4 shadow-2xl shadow-black/60 backdrop-blur">
         <span className="shrink-0 w-10 h-10 rounded-full bg-brand-amber/15 flex items-center justify-center text-brand-amber">
           <UserCircle2 size={24} />
         </span>
         <div className="flex-1 min-w-0">
           <p className="text-white font-bold text-sm">Enjoying the videos?</p>
-          <p className="text-white/60 text-xs mt-0.5 leading-snug">Sign in to like, comment, follow creators and upload your own.</p>
+          <p className="text-fg-muted text-xs mt-0.5 leading-snug">Sign in to like, comment, follow creators and upload your own.</p>
           <div className="mt-3 flex items-center gap-4">
             <button type="button" onClick={() => { setVisible(false); requestSignIn(); }} className="h-8 px-4 rounded-full bg-brand-orange text-white text-xs font-bold">
               Sign in
             </button>
-            <button type="button" onClick={() => setVisible(false)} className="text-white/60 text-xs font-semibold">
+            <button type="button" onClick={() => setVisible(false)} className="text-fg-muted text-xs font-semibold">
               Maybe later
             </button>
           </div>
         </div>
-        <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss" className="shrink-0 -mt-1 -mr-1 w-8 h-8 flex items-center justify-center text-white/50">
+        <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss" className="shrink-0 -mt-1 -mr-1 w-8 h-8 flex items-center justify-center text-fg-muted">
           <X size={16} />
         </button>
       </div>

@@ -21,7 +21,7 @@ export default function AdminRegister() {
   const [loading, setLoading] = useState(false);
 
   if (admin) return <Navigate to={ADMIN_BASE} replace />;
-  if (setup.loading) return <div className="min-h-screen bg-neutral-950"><Spinner /></div>;
+  if (setup.loading) return <div className="min-h-screen bg-canvas"><Spinner /></div>;
   // Registration is closed once an admin exists — additional admins are created by the primary admin.
   if (setup.data && !setup.data.needsSetup) return <Navigate to={`${ADMIN_BASE}/login`} replace />;
 
@@ -68,7 +68,7 @@ export default function AdminRegister() {
           Create primary admin
         </Button>
       </form>
-      <p className="text-white/50 text-xs text-center">
+      <p className="text-fg-muted text-xs text-center">
         Already set up?{' '}
         <Link to={`${ADMIN_BASE}/login`} className="text-brand-amber font-semibold">
           Sign in

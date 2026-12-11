@@ -26,7 +26,7 @@ function ApproveDialog({ app, onClose, onDone }: { app: PromotionApplicationReco
         onDone();
       }}
     >
-      <p className="text-white/60 text-sm">The applicant is told the fee and has the payment window to pay it. Nothing is charged until they do.</p>
+      <p className="text-fg-muted text-sm">The applicant is told the fee and has the payment window to pay it. Nothing is charged until they do.</p>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Fee (UGX)" hint="Set 0 to sponsor this promotion: it goes live straight away.">
           <input required type="number" min={0} step={1} value={fee} onChange={(e) => setFee(e.target.value)} className={inputCls} />
@@ -46,7 +46,7 @@ function ReasonDialog({ title, label, submit, cta, danger, onClose, onSubmit }: 
   const [text, setText] = useState('');
   return (
     <FormModal title={title} submitLabel={submit} onClose={onClose} onSubmit={() => onSubmit(text.trim())}>
-      {cta && <p className={danger ? 'text-red-300 text-sm' : 'text-white/60 text-sm'}>{cta}</p>}
+      {cta && <p className={danger ? 'text-red-300 text-sm' : 'text-fg-muted text-sm'}>{cta}</p>}
       <Field label={label}>
         <textarea required minLength={3} rows={3} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={inputCls} autoFocus />
       </Field>
@@ -79,16 +79,16 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
           </div>
 
           <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-            <div><dt className="text-white/40 text-xs">Applicant</dt><dd className="text-white">{app.applicant?.handle ? `@${app.applicant.handle}` : '—'}</dd></div>
-            <div><dt className="text-white/40 text-xs">Shop</dt><dd className="text-white">{app.shop?.name ?? '—'}</dd></div>
-            <div className="sm:col-span-2"><dt className="text-white/40 text-xs">Product</dt><dd><a href={app.productUrl} target="_blank" rel="noreferrer noopener" className="text-sky-300 underline break-all">{app.productUrl}</a></dd></div>
-            {app.description && <div className="sm:col-span-2"><dt className="text-white/40 text-xs">Description</dt><dd className="text-white/85 whitespace-pre-wrap">{app.description}</dd></div>}
-            <div><dt className="text-white/40 text-xs">Package</dt><dd className="text-white">{app.package ? `${app.package.name} · ${app.package.durationDays} days` : '—'}</dd></div>
-            <div><dt className="text-white/40 text-xs">Fee</dt><dd className="text-white tabular-nums">{app.status === 'pending_review' && app.package ? `${fmtUgx(app.package.feeUgx)} (package price)` : `${fmtUgx(app.feeUgx)}${app.pointsCost ? ` or ${app.pointsCost} points` : ''}`}</dd></div>
-            {app.payBy && app.status === 'approved' && <div><dt className="text-white/40 text-xs">Pay by</dt><dd className="text-white">{fmtDateTime(app.payBy)}</dd></div>}
-            {app.startsAt && <div><dt className="text-white/40 text-xs">Runs</dt><dd className="text-white">{fmtDate(app.startsAt)} → {fmtDate(app.endsAt)}</dd></div>}
-            {app.status !== 'pending_review' && <div><dt className="text-white/40 text-xs">Clicks while live</dt><dd className="text-white tabular-nums">{app.clicks}</dd></div>}
-            {app.reviewNote && <div className="sm:col-span-2"><dt className="text-white/40 text-xs">Message to applicant</dt><dd className="text-white/85">{app.reviewNote}</dd></div>}
+            <div><dt className="text-fg-faint text-xs">Applicant</dt><dd className="text-white">{app.applicant?.handle ? `@${app.applicant.handle}` : '—'}</dd></div>
+            <div><dt className="text-fg-faint text-xs">Shop</dt><dd className="text-white">{app.shop?.name ?? '—'}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-fg-faint text-xs">Product</dt><dd><a href={app.productUrl} target="_blank" rel="noreferrer noopener" className="text-sky-300 underline break-all">{app.productUrl}</a></dd></div>
+            {app.description && <div className="sm:col-span-2"><dt className="text-fg-faint text-xs">Description</dt><dd className="text-fg whitespace-pre-wrap">{app.description}</dd></div>}
+            <div><dt className="text-fg-faint text-xs">Package</dt><dd className="text-white">{app.package ? `${app.package.name} · ${app.package.durationDays} days` : '—'}</dd></div>
+            <div><dt className="text-fg-faint text-xs">Fee</dt><dd className="text-white tabular-nums">{app.status === 'pending_review' && app.package ? `${fmtUgx(app.package.feeUgx)} (package price)` : `${fmtUgx(app.feeUgx)}${app.pointsCost ? ` or ${app.pointsCost} points` : ''}`}</dd></div>
+            {app.payBy && app.status === 'approved' && <div><dt className="text-fg-faint text-xs">Pay by</dt><dd className="text-white">{fmtDateTime(app.payBy)}</dd></div>}
+            {app.startsAt && <div><dt className="text-fg-faint text-xs">Runs</dt><dd className="text-white">{fmtDate(app.startsAt)} → {fmtDate(app.endsAt)}</dd></div>}
+            {app.status !== 'pending_review' && <div><dt className="text-fg-faint text-xs">Clicks while live</dt><dd className="text-white tabular-nums">{app.clicks}</dd></div>}
+            {app.reviewNote && <div className="sm:col-span-2"><dt className="text-fg-faint text-xs">Message to applicant</dt><dd className="text-fg">{app.reviewNote}</dd></div>}
           </dl>
 
           {manage && (
@@ -102,15 +102,15 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
           )}
 
           <Section title="Payments">
-            {data.payments.length === 0 ? <p className="text-white/40 text-sm">No payment attempts yet.</p> : (
+            {data.payments.length === 0 ? <p className="text-fg-faint text-sm">No payment attempts yet.</p> : (
               <ul className="space-y-2">
                 {data.payments.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm bg-white/5 rounded-lg px-3 py-2">
+                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm bg-white/5 rounded-tile px-3 py-2">
                     <span className="text-white font-medium tabular-nums">{fmtUgx(p.amountUgx)}</span>
-                    <span className="text-white/60">{NETWORK_LABEL[p.provider] ?? p.provider} · {p.phone}</span>
+                    <span className="text-fg-muted">{NETWORK_LABEL[p.provider] ?? p.provider} · {p.phone}</span>
                     <PaymentBadge status={p.status} />
                     {p.manual && <Badge tone="blue">Recorded by hand</Badge>}
-                    <span className="text-white/35 text-xs ml-auto">{p.ref} · {fmtDateTime(p.createdAt)}</span>
+                    <span className="text-fg-faint text-xs ml-auto">{p.ref} · {fmtDateTime(p.createdAt)}</span>
                     {p.failureReason && p.status !== 'successful' && <span className="basis-full text-red-300/80 text-xs">{p.failureReason}</span>}
                     {p.followUp && !p.followUpResolvedAt && <span className="basis-full text-amber-300 text-xs">Needs follow-up: {p.followUp}</span>}
                   </li>
@@ -127,7 +127,7 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
             <Section title="Add a note">
               <textarea rows={2} maxLength={400} value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="What happened, who you spoke to, what comes next…" className={inputCls} />
               <div className="flex flex-wrap items-center justify-between gap-3 mt-2">
-                <label className="flex items-center gap-2 text-sm text-white/70"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Also send this to the applicant</label>
+                <label className="flex items-center gap-2 text-sm text-fg-muted"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Also send this to the applicant</label>
                 <Button disabled={!noteText.trim()} onClick={async () => {
                   try { await adminApi.notePromotion(app.id, noteText.trim(), visible); setNoteText(''); toast('Note added'); reload(); } catch (e) { toast(errorMessage(e, 'Could not add note'), 'error'); }
                 }}>Add note</Button>
@@ -145,9 +145,9 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
           <p className="text-red-300 text-sm">This ends the application. It cannot be undone.</p>
           <Field label="Reason (the applicant will see this)"><textarea required minLength={3} rows={3} maxLength={300} value={noteText} onChange={(e) => setNoteText(e.target.value)} className={inputCls} autoFocus /></Field>
           {app.paidWith && app.paidWith !== 'free' && (
-            <label className="flex items-start gap-2 text-sm text-white/80">
+            <label className="flex items-start gap-2 text-sm text-fg">
               <input type="checkbox" className="mt-1" checked={refund} onChange={(e) => setRefund(e.target.checked)} />
-              <span>{app.paidWith === 'points' ? 'Give the points back' : 'Flag the mobile-money payment for a refund'}<span className="block text-white/40 text-xs">{app.paidWith === 'points' ? 'The points return to the applicant straight away.' : 'Money is not sent back automatically: finance sends it by hand and clears the flag in Payments.'}</span></span>
+              <span>{app.paidWith === 'points' ? 'Give the points back' : 'Flag the mobile-money payment for a refund'}<span className="block text-fg-faint text-xs">{app.paidWith === 'points' ? 'The points return to the applicant straight away.' : 'Money is not sent back automatically: finance sends it by hand and clears the flag in Payments.'}</span></span>
             </label>
           )}
         </FormModal>
@@ -190,7 +190,7 @@ function PackageDialog({ pkg, onClose, onDone }: { pkg: PromotionPackage | null;
         <Field label="Fee (UGX)" hint="0 = free"><input required type="number" min={0} step={1} value={feeUgx} onChange={(e) => setFee(e.target.value)} className={inputCls} /></Field>
         <Field label="Price in points" hint="0 = money only"><input required type="number" min={0} step={1} value={pointsCost} onChange={(e) => setPts(e.target.value)} className={inputCls} /></Field>
       </div>
-      <label className="flex items-center gap-2 text-sm text-white/80"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Offered to users</label>
+      <label className="flex items-center gap-2 text-sm text-fg"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Offered to users</label>
     </FormModal>
   );
 }
@@ -213,10 +213,10 @@ function Packages() {
           <tbody>
             {data.packages.map((p) => (
               <tr key={p.id}>
-                <Td><p className="text-white font-medium">{p.name}</p><p className="text-white/40 text-xs">{p.description}</p></Td>
+                <Td><p className="text-white font-medium">{p.name}</p><p className="text-fg-faint text-xs">{p.description}</p></Td>
                 <Td className="tabular-nums">{p.durationDays} days</Td>
                 <Td className="tabular-nums">{fmtUgx(p.feeUgx)}</Td>
-                <Td className="tabular-nums">{p.pointsCost || <span className="text-white/35">money only</span>}</Td>
+                <Td className="tabular-nums">{p.pointsCost || <span className="text-fg-faint">money only</span>}</Td>
                 <Td className="tabular-nums">{p.applications ?? 0}</Td>
                 <Td><Badge tone={p.active ? 'green' : 'neutral'}>{p.active ? 'Offered' : 'Off'}</Badge></Td>
                 <Td className="text-right whitespace-nowrap">
@@ -268,9 +268,9 @@ export default function PromotionsPage() {
                 <tbody>
                   {data.applications.map((a) => (
                     <tr key={a.id}>
-                      <Td className="text-white/70 font-mono text-xs">{a.ref}</Td>
+                      <Td className="text-fg-muted font-mono text-xs">{a.ref}</Td>
                       <Td className="text-white">{a.applicant?.handle ? `@${a.applicant.handle}` : '—'}</Td>
-                      <Td className="max-w-[260px]"><p className="text-white truncate">{a.title}</p><p className="text-white/40 text-xs truncate">{a.shop?.name} · {a.package?.name}</p></Td>
+                      <Td className="max-w-[260px]"><p className="text-white truncate">{a.title}</p><p className="text-fg-faint text-xs truncate">{a.shop?.name} · {a.package?.name}</p></Td>
                       <Td className="tabular-nums whitespace-nowrap">{fmtUgx(a.status === 'pending_review' ? a.package?.feeUgx ?? 0 : a.feeUgx)}</Td>
                       <Td className="whitespace-nowrap">{fmtDateTime(a.createdAt)}</Td>
                       <Td><PromotionBadge status={a.status} /></Td>

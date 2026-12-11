@@ -54,36 +54,36 @@ export default function SavedItemsPanel({ onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center scrim sm:items-center" onClick={onClose}>
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="saved-items-title"
         onClick={(event) => event.stopPropagation()}
-        className="safe-bottom w-full max-h-[85vh] overflow-y-auto rounded-t-2xl bg-neutral-900 p-4 sm:max-w-lg sm:rounded-2xl"
+        className="safe-bottom w-full max-h-[85vh] overflow-y-auto rounded-t-sheet bg-sheet p-4 sm:max-w-lg sm:rounded-card"
       >
-        <header className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+        <header className="mb-4 flex items-center justify-between border-b border-line pb-3">
           <h2 id="saved-items-title" className="text-sm font-semibold text-white">Saved items{items?.length ? ` (${items.length})` : ''}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-white/60"><X size={20} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-fg-muted"><X size={20} /></button>
         </header>
         {error && <p role="alert" className="mb-3 text-xs text-red-300">{error}</p>}
         {items === null ? (
-          <p className="py-8 text-center text-sm text-white/50">Loading saved items…</p>
+          <p className="py-8 text-center text-sm text-fg-muted">Loading saved items…</p>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-10 text-center">
-            <Bookmark size={34} className="text-white/40" />
+            <Bookmark size={34} className="text-fg-faint" />
             <p className="text-sm font-semibold text-white">Nothing saved yet</p>
-            <p className="max-w-xs text-xs text-white/50">Tap a product tag while watching to save it here for later.</p>
+            <p className="max-w-xs text-xs text-fg-muted">Tap a product tag while watching to save it here for later.</p>
           </div>
         ) : (
           <div className="space-y-2">
             {items.map((item) => (
-              <article key={item.id} className="flex gap-3 rounded-xl bg-white/5 p-2">
+              <article key={item.id} className="flex gap-3 rounded-card bg-white/5 p-2">
                 {item.poster ? <img src={mediaUrl(item.poster)} alt="" className="h-20 w-16 shrink-0 rounded object-cover" /> : <div className="h-20 w-16 shrink-0 rounded bg-white/10" />}
                 <div className="flex min-w-0 flex-1 flex-col justify-between">
                   <div>
                     <p className="line-clamp-2 text-sm font-medium text-white">{item.title}</p>
-                    <p className="truncate text-xs text-white/45">{item.host}{item.videoTitle ? ` · from “${item.videoTitle}”` : ''}</p>
+                    <p className="truncate text-xs text-fg-faint">{item.host}{item.videoTitle ? ` · from “${item.videoTitle}”` : ''}</p>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <button type="button" onClick={() => void openItem(item)} className="text-left text-xs font-semibold text-brand-amber">

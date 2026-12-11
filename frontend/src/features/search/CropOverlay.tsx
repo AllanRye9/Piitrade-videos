@@ -462,14 +462,14 @@ export default function CropOverlay({ videoEl, onCancel, onCropped, onManualSear
         <button type="button" onClick={onCancel} className="tap-target px-2 text-sm font-medium">
           Cancel
         </button>
-        <span className="text-xs sm:text-sm text-white/70 text-center px-2">
+        <span className="text-xs sm:text-sm text-fg-muted text-center px-2">
           {canDragHint ? 'Drag inside the shape to reposition it' : 'Mark the item to search'}
         </span>
         <button
           type="button"
           onClick={confirmSelection}
           disabled={!canSearch}
-          className="tap-target px-2 text-sm font-semibold text-brand-amber disabled:text-white/30"
+          className="tap-target px-2 text-sm font-semibold text-brand-amber disabled:text-fg-faint"
         >
           Search
         </button>
@@ -483,8 +483,8 @@ export default function CropOverlay({ videoEl, onCancel, onCropped, onManualSear
             onClick={() => selectTool(id)}
             aria-label={label}
             aria-pressed={tool === id}
-            className={`tap-target flex flex-col items-center justify-center rounded-lg px-3 py-1.5 text-xs gap-1 ${
-              tool === id ? 'bg-brand-amber text-black' : 'bg-white/10 text-white/70'
+            className={`tap-target flex flex-col items-center justify-center rounded-tile px-3 py-1.5 text-xs gap-1 ${
+              tool === id ? 'bg-brand-amber text-black' : 'bg-white/10 text-fg-muted'
             }`}
           >
             <Icon size={18} />
@@ -493,11 +493,11 @@ export default function CropOverlay({ videoEl, onCancel, onCropped, onManualSear
         ))}
       </div>
 
-      <button type="button" onClick={onManualSearch} className="tap-target self-center pb-2 text-white/50 text-xs underline">
+      <button type="button" onClick={onManualSearch} className="tap-target self-center pb-2 text-fg-muted text-xs underline">
         Or type to search instead
       </button>
 
-      <div className="safe-bottom safe-left safe-right relative flex-1 mx-3 sm:mx-4 mb-4 sm:mb-6 rounded-xl overflow-hidden bg-black">
+      <div className="safe-bottom safe-left safe-right relative flex-1 mx-3 sm:mx-4 mb-4 sm:mb-6 rounded-card overflow-hidden bg-black">
         <canvas
           ref={canvasRef}
           className="absolute inset-0 w-full h-full touch-none"
@@ -507,7 +507,7 @@ export default function CropOverlay({ videoEl, onCancel, onCropped, onManualSear
           onPointerUp={handlePointerUp}
         />
         {error && (
-          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-white/90 text-sm">
+          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-fg text-sm">
             {error}
           </div>
         )}

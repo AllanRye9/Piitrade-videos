@@ -5,6 +5,9 @@ import SiteBanners from './components/SiteBanners';
 import type { Video } from './lib/types';
 import VideoFeed from './features/feed/VideoFeed';
 import TopBar, { FeedMode } from './components/TopBar';
+import { SideNav, BottomNav } from './components/AppNav';
+import { EmptyState, btnPrimary } from './components/ui';
+import { Film, WifiOff } from 'lucide-react';
 import UploadModal from './features/upload/UploadModal';
 import UploadStatus from './features/upload/UploadStatus';
 import { setUploadedHandler } from './features/upload/uploadManager';
@@ -130,53 +133,70 @@ export default function App() {
     return () => setUploadedHandler(null);
   }, []);
 
-  return (
-    // Layout: a slim solid header (TopBar) above a stage that holds
-    // the video — so the header's controls, including the
-    // Latest/Trending switcher, sit BESIDE the video, never on it.
-    // On phones the stage fills everything under the header. From `sm`
-    // up (tablets, laptops, desktops) the stage is a fixed-width,
-    // phone-proportioned column centered under a full-width header —
-    // the same layout TikTok/Reels/Shorts use on the web — instead of
-    // one video stretching edge-to-edge across a wide monitor.
-    <div className="h-dvh w-full bg-neutral-950 flex flex-col overflow-hidden">
-      <SiteBanners />
-      <TopBar
-        mode={mode}
-        onModeChange={switchMode}
-        onSearch={handleSearch}
-        onUploadClick={() => (isSignedIn() ? setShowUpload(true) : requestSignIn())}
-        onSettingsClick={() => setShowSettings(true)}
-        onNotificationsClick={() => setShowNotifications(true)}
-        unreadCount={unreadCount}
-      />
+  const openUpload = () => (isSignedIn() ? setShowUpload(true) : requestSignIn());
 
-      <main className="relative flex-1 min-h-0 w-full flex justify-center sm:py-3">
-        <div className="relative h-full w-full sm:max-w-[420px] bg-black sm:rounded-2xl sm:overflow-hidden sm:shadow-2xl sm:shadow-black/60 sm:ring-1 sm:ring-white/10">
-          {loading && (
-            <div className="h-full w-full flex items-center justify-center text-white/60 text-sm">Loading videos…</div>
-          )}
-          {!loading && error && (
-            <div className="h-full w-full flex flex-col items-center justify-center text-white/60 text-sm gap-3 px-6 text-center">
-              <p>{error}</p>
-              <button type="button" onClick={loadAll} className="text-brand-amber underline">
-                Retry
-              </button>
-            </div>
-          )}
-          {!loading && !error && videos.length === 0 && (
-            <div className="h-full w-full flex flex-col items-center justify-center text-white/60 text-sm gap-3 px-6 text-center">
-              <p>{searching ? 'No videos match your search.' : 'No videos yet.'}</p>
-              {!searching && (
-                <button type="button" onClick={() => setShowUpload(true)} className="text-brand-amber underline">
-                  Upload the first one
-                </button>
-              )}
-            </div>
-          )}
-          {!loading && !error && videos.length > 0 && <VideoFeed videos={videos} onNearEnd={loadMore} />}
+  return (
+    // Layout: banners on top; below them a side rail (large screens only) and the main column. The
+    // main column is a slim solid header (TopBar), the video stage, and a bottom tab bar (phones only).
+    // All chrome sits BESIDE the stage, never on it, so the video keeps its full area and its own
+    // aspect ratio — it is always shown whole (see VideoCard), never zoomed to fill.
+    <div className="h-dvh w-full bg-canvas text-fg flex flex-col overflow-hidden">
+      <SiteBanners />
+      <div className="flex flex-1 min-h-0">
+        <SideNav onUploadClick={openUpload} onNotificationsClick={() => setShowNotifications(true)} unreadCount={unreadCount} />
+        <div className="flex flex-1 min-w-0 flex-col">
+          <TopBar
+            mode={mode}
+            onModeChange={switchMode}
+            onSearch={handleSearch}
+            onUploadClick={openUpload}
+            onSettingsClick={() => setShowSettings(true)}
+            onNotificationsClick={() => setShowNotifications(true)}
+            unreadCount={unreadCount}
+          />
+
+          <main className="relative flex-1 min-h-0 w-full bg-stage lg:bg-canvas">
+            {loading && (
+              <div className="h-full w-full flex items-center justify-center" role="status" aria-label="Loading videos">
+                <div className="skeleton h-full w-full max-w-[440px] sm:h-[92%] sm:rounded-card" />
+              </div>
+            )}
+            {!loading && error && (
+              <div className="h-full w-full">
+                <EmptyState
+                  icon={<WifiOff size={26} />}
+                  title="Couldn’t load videos"
+                  hint={error}
+                  action={
+                    <button type="button" onClick={loadAll} className={btnPrimary}>
+                      Try again
+                    </button>
+                  }
+                />
+              </div>
+            )}
+            {!loading && !error && videos.length === 0 && (
+              <div className="h-full w-full">
+                <EmptyState
+                  icon={<Film size={26} />}
+                  title={searching ? 'No videos match your search' : 'No videos yet'}
+                  hint={searching ? 'Try different words or a hashtag.' : 'Be the first to share something.'}
+                  action={
+                    !searching ? (
+                      <button type="button" onClick={() => setShowUpload(true)} className={btnPrimary}>
+                        Upload a video
+                      </button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            )}
+            {!loading && !error && videos.length > 0 && <VideoFeed videos={videos} onNearEnd={loadMore} />}
+          </main>
+
+          <BottomNav onUploadClick={openUpload} onNotificationsClick={() => setShowNotifications(true)} unreadCount={unreadCount} />
         </div>
-      </main>
+      </div>
 
       {showUpload && <UploadModal onClose={() => setShowUpload(false)} />}
       <UploadStatus onUploadAgain={() => setShowUpload(true)} />

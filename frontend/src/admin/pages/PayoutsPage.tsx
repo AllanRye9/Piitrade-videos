@@ -43,8 +43,8 @@ export default function PayoutsPage() {
                 <tr key={e.id}>
                   <Td className="text-white font-medium">@{e.creator}</Td>
                   <Td className="tabular-nums whitespace-nowrap">{e.currency} {e.amount.toLocaleString(undefined, { maximumFractionDigits: 2 })}</Td>
-                  <Td><p className="text-white/85 text-xs">{e.site} · {e.orderId}</p><p className="text-white/40 text-xs">{e.currency} {e.orderAmount.toLocaleString()}</p></Td>
-                  <Td className="max-w-[200px] truncate">{e.videoTitle || <span className="text-white/35">—</span>}</Td>
+                  <Td><p className="text-fg text-xs">{e.site} · {e.orderId}</p><p className="text-fg-faint text-xs">{e.currency} {e.orderAmount.toLocaleString()}</p></Td>
+                  <Td className="max-w-[200px] truncate">{e.videoTitle || <span className="text-fg-faint">—</span>}</Td>
                   <Td className="whitespace-nowrap">{fmtDateTime(e.createdAt)}</Td>
                   <Td><Badge tone={TONE[e.status]}>{LABEL[e.status]}</Badge></Td>
                   <Td className="text-right whitespace-nowrap">

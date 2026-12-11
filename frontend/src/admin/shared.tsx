@@ -26,7 +26,7 @@ export function MiniAvatar({ src, name, size = 32 }: { src?: string | null; name
   return src && !broken ? (
     <img src={src} alt="" onError={() => setBroken(true)} style={{ width: size, height: size }} className="rounded-full object-cover bg-white/10 shrink-0" />
   ) : (
-    <span style={{ width: size, height: size }} className="rounded-full bg-white/10 text-white/70 text-xs font-bold grid place-items-center shrink-0">
+    <span style={{ width: size, height: size }} className="rounded-full bg-white/10 text-fg-muted text-xs font-bold grid place-items-center shrink-0">
       {initial}
     </span>
   );

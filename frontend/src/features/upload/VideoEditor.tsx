@@ -253,7 +253,7 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
   if (broken) {
     return (
       <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-6">
-        <div className="max-w-sm rounded-2xl bg-neutral-900 p-5 text-center text-sm text-white/80">
+        <div className="max-w-sm rounded-card bg-sheet p-5 text-center text-sm text-fg">
           <p>Your browser can’t play this video format, so it can’t be edited here.</p>
           <button type="button" onClick={onClose} className="mt-4 rounded-full bg-white/10 px-5 py-2 text-white">Close</button>
         </div>
@@ -262,12 +262,12 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
   }
 
   return (
-    <div role="dialog" aria-label="Edit video" className="fixed inset-0 z-[60] flex flex-col bg-neutral-950">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
-        <button type="button" onClick={onClose} aria-label="Discard edits" className="tap-target text-white/70"><X size={20} /></button>
+    <div role="dialog" aria-label="Edit video" className="fixed inset-0 z-[60] flex flex-col bg-canvas">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-line">
+        <button type="button" onClick={onClose} aria-label="Discard edits" className="tap-target text-fg-muted"><X size={20} /></button>
         <div className="text-center">
           <p className="text-white text-sm font-semibold">Edit video</p>
-          <p className={`text-[11px] ${tooLong || tooShort ? 'text-red-400' : 'text-white/50'}`}>
+          <p className={`text-[11px] ${tooLong || tooShort ? 'text-like' : 'text-fg-muted'}`}>
             {tooShort ? 'Keep at least 1 second' : tooLong ? `${r1(outLen)}s — cut it to ${maxSeconds}s or less` : `${r1(outLen)}s of ${maxSeconds}s`}
           </p>
         </div>
@@ -297,14 +297,14 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
       <div className="px-6 pt-3">
         <div
           ref={trackRef}
-          className="relative h-12 rounded-lg bg-white/10 select-none touch-none"
+          className="relative h-12 rounded-tile bg-white/10 select-none touch-none"
           onPointerMove={onMove}
           onPointerUp={() => (dragRef.current = null)}
           onPointerCancel={() => (dragRef.current = null)}
           onPointerDown={(e) => { if (!dragRef.current) { const t = timeAt(e.clientX); seek(t); setTime(t); } }}
         >
-          <div className="absolute inset-y-0 left-0 bg-black/60 rounded-l-lg pointer-events-none" style={{ width: pct(win.start) }} />
-          <div className="absolute inset-y-0 right-0 bg-black/60 rounded-r-lg pointer-events-none" style={{ width: pct(duration - win.end) }} />
+          <div className="absolute inset-y-0 left-0 scrim rounded-l-lg pointer-events-none" style={{ width: pct(win.start) }} />
+          <div className="absolute inset-y-0 right-0 scrim rounded-r-lg pointer-events-none" style={{ width: pct(duration - win.end) }} />
           <div className="absolute inset-y-0 border-y-2 border-brand-orange bg-brand-orange/15 pointer-events-none" style={{ left: pct(win.start), width: pct(win.end - win.start) }} />
           {ed.cuts.map((c, i) => (
             <div key={i} className="absolute inset-y-0 bg-red-500/55 border-x-2 border-red-300" style={{ left: pct(clamp(c.start, win.start, win.end)), width: pct(Math.max(0, Math.min(c.end, win.end) - Math.max(c.start, win.start))) }}>
@@ -320,14 +320,14 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
           </div>
           <div className="absolute inset-y-0 w-0.5 bg-white pointer-events-none" style={{ left: pct(clamp(time, 0, duration)) }} />
         </div>
-        <div className="mt-1 flex justify-between text-[11px] text-white/50"><span>{fmt(win.start)}</span><span>{fmt(time)}</span><span>{fmt(win.end)}</span></div>
+        <div className="mt-1 flex justify-between text-[11px] text-fg-muted"><span>{fmt(win.start)}</span><span>{fmt(time)}</span><span>{fmt(win.end)}</span></div>
       </div>
 
       {/* tool panel */}
       <div className="px-4 py-3 h-44 overflow-y-auto text-white text-sm">
         {tool === 'cut' && (
           <div className="space-y-2">
-            <p className="text-white/60 text-xs">Drag the orange ends to trim. To remove a part from the middle, move to it and tap “Cut out here”, then drag the red edges.</p>
+            <p className="text-fg-muted text-xs">Drag the orange ends to trim. To remove a part from the middle, move to it and tap “Cut out here”, then drag the red edges.</p>
             <div className="flex gap-2 flex-wrap">
               <button type="button" onClick={addCut} disabled={ed.cuts.length >= EDIT_LIMITS.maxCuts} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs"><Scissors size={14} /> Cut out here</button>
               {ed.cuts.map((c, i) => (
@@ -347,7 +347,7 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
                 <button key={s} type="button" onClick={() => set({ speed: s })} aria-pressed={ed.speed === s} className={`rounded-full px-3 py-1.5 text-xs ${ed.speed === s ? 'bg-brand-orange text-white' : 'bg-white/10'}`}>{s}×</button>
               ))}
             </div>
-            <p className="text-white/50 text-xs">Slow motion stretches the clip, fast forward shortens it — the {maxSeconds}-second limit is measured on the result.</p>
+            <p className="text-fg-muted text-xs">Slow motion stretches the clip, fast forward shortens it — the {maxSeconds}-second limit is measured on the result.</p>
           </div>
         )}
 
@@ -397,8 +397,8 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
             </div>
             {cur && (
               <div className="space-y-2">
-                <input value={cur.text} maxLength={EDIT_LIMITS.maxTextChars} onChange={(e) => patchText(curIndex, { text: e.target.value })} aria-label="Text" className="w-full rounded-xl bg-white/10 px-3 py-2 text-sm outline-none" />
-                <p className="text-[11px] text-white/40">Emoji can’t be drawn on the video and are removed.</p>
+                <input value={cur.text} maxLength={EDIT_LIMITS.maxTextChars} onChange={(e) => patchText(curIndex, { text: e.target.value })} aria-label="Text" className="w-full rounded-card bg-white/10 px-3 py-2 text-sm outline-none" />
+                <p className="text-[11px] text-fg-faint">Emoji can’t be drawn on the video and are removed.</p>
                 <Slider label={`Shows from ${r1(cur.start)}s`} min={0} max={Math.max(0.5, outLen - 0.2)} step={0.1} value={cur.start} onChange={(v) => patchText(curIndex, { start: v, end: Math.max(cur.end, v + 0.2) })} />
                 <Slider label={`until ${r1(cur.end)}s`} min={0.2} max={Math.max(0.4, outLen)} step={0.1} value={cur.end} onChange={(v) => patchText(curIndex, { end: Math.max(v, cur.start + 0.2) })} />
                 <div className="flex gap-2">
@@ -423,7 +423,7 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
         {tool === 'sound' && (
           <div className="space-y-3">
             {audio ? (
-              <p className="text-white/60 text-xs">You added your own audio, so it replaces this video’s sound. Fades below still apply to it.</p>
+              <p className="text-fg-muted text-xs">You added your own audio, so it replaces this video’s sound. Fades below still apply to it.</p>
             ) : (
               <Slider label={ed.volume === 0 ? 'Original sound: muted' : `Original sound ${Math.round(ed.volume * 100)}%`} min={0} max={2} step={0.05} value={ed.volume} onChange={(v) => set({ volume: v })} />
             )}
@@ -433,14 +433,14 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
         )}
       </div>
 
-      <nav className="flex border-t border-white/10 safe-bottom">
+      <nav className="flex border-t border-line safe-bottom">
         {TOOLS.map(({ id, label, Icon }) => (
-          <button key={id} type="button" onClick={() => setTool(id)} aria-pressed={tool === id} className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] ${tool === id ? 'text-brand-orange' : 'text-white/60'}`}>
+          <button key={id} type="button" onClick={() => setTool(id)} aria-pressed={tool === id} className={`flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] ${tool === id ? 'text-brand-orange' : 'text-fg-muted'}`}>
             <Icon size={18} />
             {label}
           </button>
         ))}
-        <button type="button" onClick={() => { setEd(defaultEdit()); setWin({ start: 0, end: Math.min(duration, maxSeconds) }); }} className="px-3 text-[11px] text-white/40 underline">Reset</button>
+        <button type="button" onClick={() => { setEd(defaultEdit()); setWin({ start: 0, end: Math.min(duration, maxSeconds) }); }} className="px-3 text-[11px] text-fg-faint underline">Reset</button>
       </nav>
     </div>
   );
@@ -449,7 +449,7 @@ export default function VideoEditor({ previewUrl, duration, maxSeconds, window: 
 function Slider({ label, min, max, step, value, onChange }: { label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void }) {
   return (
     <label className="block">
-      <span className="text-xs text-white/60">{label}</span>
+      <span className="text-xs text-fg-muted">{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} className="w-full accent-brand-orange" />
     </label>
   );

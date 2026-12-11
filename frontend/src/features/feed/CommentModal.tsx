@@ -4,7 +4,8 @@ import { api } from '../../lib/api';
 import { markVideoCommented } from '../account/profileActivity';
 import Avatar from '../../components/Avatar';
 import { ensureProfileLoaded, getProfileState, subscribeProfile } from '../account/profileStore';
-import { X, Send, CornerDownRight, ChevronDown, ChevronUp, Loader2, Heart } from 'lucide-react';
+import { Send, CornerDownRight, ChevronDown, ChevronUp, Loader2, Heart, MessageCircle } from 'lucide-react';
+import { Sheet, EmptyState } from '../../components/ui';
 
 interface Props {
   videoId: string;
@@ -41,25 +42,32 @@ function CommentRow({
   }
 
   return (
-    <div className={isReply ? 'py-2' : 'py-2 border-b border-white/5'}>
-      <p className="text-white/80 text-xs font-semibold">{c.author}</p>
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-white text-sm flex-1">{c.text}</p>
-        <button
-          type="button"
-          onClick={toggleLike}
-          aria-label={liked ? 'Unlike comment' : 'Like comment'}
-          className="tap-target shrink-0 flex flex-col items-center text-white/50 -mt-1"
-        >
-          <Heart size={14} className={liked ? 'text-brand-orange' : ''} fill={liked ? 'currentColor' : 'none'} />
-          {likes > 0 && <span className="text-[10px] mt-0.5">{likes}</span>}
-        </button>
+    <div className="flex items-start gap-3 py-2.5">
+      <span
+        aria-hidden="true"
+        className={`shrink-0 flex items-center justify-center rounded-full bg-hover text-fg-muted font-extrabold uppercase ${isReply ? 'h-7 w-7 text-[11px]' : 'h-9 w-9 text-sm'}`}
+      >
+        {(c.author || '?').replace(/^@/, '').charAt(0)}
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-fg-muted text-xs font-bold">{c.author}</p>
+        <p className="text-fg text-sm leading-snug break-words">{c.text}</p>
+        {!isReply && (
+          <button type="button" onClick={() => onReply(c)} className="mt-1 text-fg-faint hover:text-fg-muted text-xs font-bold">
+            Reply
+          </button>
+        )}
       </div>
-      {!isReply && (
-        <button type="button" onClick={() => onReply(c)} className="mt-1 text-white/40 text-xs font-medium">
-          Reply
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={toggleLike}
+        aria-label={liked ? 'Unlike comment' : 'Like comment'}
+        aria-pressed={liked}
+        className="tap-target shrink-0 flex flex-col items-center justify-center text-fg-faint hover:text-fg-muted -mt-1"
+      >
+        <Heart size={15} className={liked ? 'text-like' : ''} fill={liked ? 'currentColor' : 'none'} />
+        {likes > 0 && <span className="text-[10px] font-semibold mt-0.5">{likes}</span>}
+      </button>
     </div>
   );
 }
@@ -89,14 +97,14 @@ function ThreadedComment({ c, onReply }: { c: Comment; onReply: (c: Comment) => 
     <div>
       <CommentRow c={c} isReply={false} onReply={onReply} />
       {!!c.replyCount && (
-        <button type="button" onClick={toggleReplies} className="ml-2 mb-2 flex items-center gap-1 text-white/40 text-xs font-medium">
+        <button type="button" onClick={toggleReplies} className="ml-12 mb-2 flex items-center gap-1 text-fg-faint hover:text-fg-muted text-xs font-bold">
           {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           {expanded ? 'Hide' : `View ${c.replyCount}`} {c.replyCount === 1 ? 'reply' : 'replies'}
         </button>
       )}
       {expanded && (
-        <div className="ml-5 pl-3 border-l border-white/10">
-          {loadingReplies && <p className="text-white/40 text-xs py-1">Loading…</p>}
+        <div className="ml-12 pl-3 border-l border-line">
+          {loadingReplies && <p className="text-fg-faint text-xs py-1">Loading…</p>}
           {!loadingReplies && replies?.map((r) => <CommentRow key={r.id} c={r} isReply onReply={onReply} />)}
         </div>
       )}
@@ -155,54 +163,64 @@ export default function CommentModal({ videoId, onClose, onCommentPosted }: Prop
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center bg-black/60 backdrop-blur-sm">
-      <div className="animate-sheet-in safe-bottom safe-left safe-right modal-max-h-80 w-full sm:max-w-md bg-neutral-900 rounded-t-2xl sm:rounded-2xl flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
-          <span className="text-white font-semibold text-sm">Comments</span>
-          <button type="button" onClick={onClose} aria-label="Close comments" className="tap-target -mr-2 text-white/60">
-            <X size={20} />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-4 py-2">
-          {loading && <p className="text-white/50 text-sm text-center mt-6">Loading…</p>}
-          {!loading && comments.length === 0 && (
-            <p className="text-white/50 text-sm text-center mt-6">No comments yet — be the first.</p>
+    <Sheet
+      title="Comments"
+      closeLabel="Close comments"
+      onClose={onClose}
+      bodyClass="px-4 py-1 min-h-[220px]"
+      footer={
+        <>
+          {replyingTo && (
+            <div className="flex items-center justify-between px-4 py-2 bg-white/5 border-t border-line">
+              <span className="text-fg-muted text-xs font-semibold flex items-center gap-1.5">
+                <CornerDownRight size={13} /> Replying to {replyingTo.author}
+              </span>
+              <button type="button" onClick={() => setReplyingTo(null)} className="text-fg-muted text-xs font-bold">
+                Cancel
+              </button>
+            </div>
           )}
-          {comments.map((c) => (
-            <ThreadedComment key={c.id} c={c} onReply={setReplyingTo} />
-          ))}
-        </div>
-        {replyingTo && (
-          <div className="flex items-center justify-between px-4 py-1.5 bg-white/5 border-t border-white/10">
-            <span className="text-white/50 text-xs flex items-center gap-1">
-              <CornerDownRight size={12} /> Replying to {replyingTo.author}
-            </span>
-            <button type="button" onClick={() => setReplyingTo(null)} className="text-white/50 text-xs">
-              Cancel
+          <div className="flex items-center gap-2.5 p-3 border-t border-line">
+            <Avatar src={profile.avatar} size={32} alt="You" />
+            <input
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && submit()}
+              placeholder={replyingTo ? `Reply to ${replyingTo.author}…` : 'Add a comment…'}
+              aria-label="Write a comment"
+              className="flex-1 min-w-0 bg-raised ring-1 ring-line focus:ring-brand-orange/70 text-fg text-sm rounded-full px-4 py-2.5 outline-none placeholder:text-fg-faint"
+              maxLength={500}
+            />
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!text.trim() || posting}
+              aria-label="Post comment"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white disabled:bg-white/10 disabled:text-fg-faint"
+            >
+              {posting ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
             </button>
           </div>
-        )}
-        <div className="flex items-center gap-2 p-3 border-t border-white/10">
-          <Avatar src={profile.avatar} size={28} alt="You" />
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
-            placeholder={replyingTo ? `Reply to ${replyingTo.author}…` : 'Write something…'}
-            className="flex-1 bg-white/10 text-white text-sm rounded-full px-4 py-2 outline-none placeholder:text-white/40"
-            maxLength={500}
-          />
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!text.trim() || posting}
-            aria-label="Post comment"
-            className="tap-target text-brand-orange disabled:text-white/30 flex items-center justify-center"
-          >
-            {posting ? <Loader2 size={18} className="animate-spin" /> : <Send size={20} />}
-          </button>
+        </>
+      }
+    >
+      {loading && (
+        <div className="space-y-4 py-4" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex gap-3">
+              <div className="skeleton h-9 w-9 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <div className="skeleton h-3 w-24 rounded" />
+                <div className="skeleton h-3 w-4/5 rounded" />
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
-    </div>
+      )}
+      {!loading && comments.length === 0 && <EmptyState icon={<MessageCircle size={24} />} title="No comments yet" hint="Start the conversation." />}
+      {comments.map((c) => (
+        <ThreadedComment key={c.id} c={c} onReply={setReplyingTo} />
+      ))}
+    </Sheet>
   );
 }

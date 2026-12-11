@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Bookmark, Download, Flag, X, ChevronLeft, ShoppingBag, Tag } from 'lucide-react';
+import { Bookmark, Download, Flag, ChevronLeft, ShoppingBag, Tag } from 'lucide-react';
+import { Sheet } from '../../components/ui';
 
 type ReportReason = 'spam' | 'inappropriate' | 'copyright' | 'other';
 
@@ -27,27 +28,22 @@ const REASONS: ReportReason[] = ['spam', 'inappropriate', 'copyright', 'other'];
  */
 export default function VideoMoreSheet({ favorited, reported, reportBusy, onFavorite, onDownload, onReport, isOwn, onPinProducts, onOpenSaved, onClose }: Props) {
   const [view, setView] = useState<'menu' | 'report'>('menu');
-  const row = 'flex items-center gap-3.5 w-full px-4 py-3 text-left hover:bg-white/5 disabled:opacity-50';
+  const row = 'flex items-center gap-3.5 w-full px-4 py-3.5 text-left hover:bg-white/5 disabled:opacity-50';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center bg-black/60" onClick={onClose}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="animate-sheet-in safe-bottom safe-left safe-right w-full sm:max-w-sm bg-neutral-900 rounded-t-2xl sm:rounded-2xl overflow-hidden"
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
-          {view === 'report' ? (
-            <button type="button" onClick={() => setView('menu')} className="flex items-center gap-1 text-white text-sm font-semibold">
-              <ChevronLeft size={18} /> Report this video
-            </button>
-          ) : (
-            <span className="text-white text-sm font-semibold">More</span>
-          )}
-          <button type="button" onClick={onClose} aria-label="Close" className="tap-target -mr-2 text-white/60">
-            <X size={20} />
+    <Sheet
+      title="More"
+      closeLabel="Close"
+      onClose={onClose}
+      widthClass="sm:max-w-sm"
+      headerLeft={
+        view === 'report' ? (
+          <button type="button" onClick={() => setView('menu')} className="flex items-center gap-1 text-fg text-[15px] font-bold">
+            <ChevronLeft size={18} /> Report this video
           </button>
-        </div>
-
+        ) : undefined
+      }
+    >
         {view === 'menu' ? (
           <div className="py-1">
             <button
@@ -58,8 +54,8 @@ export default function VideoMoreSheet({ favorited, reported, reportBusy, onFavo
               }}
               className={row}
             >
-              <Bookmark size={20} className={favorited ? 'text-brand-amber' : 'text-white/60'} fill={favorited ? 'currentColor' : 'none'} />
-              <span className="text-white text-sm">{favorited ? 'Remove from favorites' : 'Add to favorites'}</span>
+              <Bookmark size={20} className={favorited ? 'text-brand-amber' : 'text-fg-muted'} fill={favorited ? 'currentColor' : 'none'} />
+              <span className="text-fg text-sm font-semibold">{favorited ? 'Remove from favorites' : 'Add to favorites'}</span>
             </button>
             <button
               type="button"
@@ -69,10 +65,10 @@ export default function VideoMoreSheet({ favorited, reported, reportBusy, onFavo
               }}
               className={row}
             >
-              <Download size={20} className="text-white/60" />
+              <Download size={20} className="text-fg-muted" />
               <span>
-                <span className="block text-white text-sm">Download</span>
-                <span className="block text-white/40 text-xs">Saved with a piitrade.com watermark. You can also hold the video for 3 seconds.</span>
+                <span className="block text-fg text-sm font-semibold">Download</span>
+                <span className="block text-fg-faint text-xs">Saved with a piitrade.com watermark. You can also hold the video for 3 seconds.</span>
               </span>
             </button>
             <button
@@ -83,8 +79,8 @@ export default function VideoMoreSheet({ favorited, reported, reportBusy, onFavo
               }}
               className={row}
             >
-              <ShoppingBag size={20} className="text-white/60" />
-              <span className="text-white text-sm">Saved items</span>
+              <ShoppingBag size={20} className="text-fg-muted" />
+              <span className="text-fg text-sm font-semibold">Saved items</span>
             </button>
             {isOwn && onPinProducts && (
               <button
@@ -95,16 +91,16 @@ export default function VideoMoreSheet({ favorited, reported, reportBusy, onFavo
                 }}
                 className={row}
               >
-                <Tag size={20} className="text-white/60" />
+                <Tag size={20} className="text-fg-muted" />
                 <span>
-                  <span className="block text-white text-sm">Pin products to this video</span>
-                  <span className="block text-white/40 text-xs">Show shop tags at the right moments and earn points on sales.</span>
+                  <span className="block text-fg text-sm font-semibold">Pin products to this video</span>
+                  <span className="block text-fg-faint text-xs">Show shop tags at the right moments and earn points on sales.</span>
                 </span>
               </button>
             )}
             <button type="button" onClick={() => setView('report')} disabled={reported} className={row}>
-              <Flag size={20} className={reported ? 'text-brand-orange' : 'text-white/60'} fill={reported ? 'currentColor' : 'none'} />
-              <span className="text-white text-sm">{reported ? 'Reported — thank you' : 'Report'}</span>
+              <Flag size={20} className={reported ? 'text-brand-orange' : 'text-fg-muted'} fill={reported ? 'currentColor' : 'none'} />
+              <span className="text-fg text-sm font-semibold">{reported ? 'Reported — thank you' : 'Report'}</span>
             </button>
           </div>
         ) : (
@@ -118,14 +114,13 @@ export default function VideoMoreSheet({ favorited, reported, reportBusy, onFavo
                   onReport(reason);
                   onClose();
                 }}
-                className={`${row} text-white text-sm capitalize`}
+                className={`${row} text-fg text-sm font-semibold capitalize`}
               >
                 {reason}
               </button>
             ))}
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

@@ -60,6 +60,9 @@ button, a {
 }
 
 body {
+  background-color: #14110e;
+  color: #fbf6f0;
+  font-variant-numeric: tabular-nums;
   /* Avoids the classic mobile-web "tap flash" and lets our own
      buttons control their own touch feedback instead. */
   -webkit-tap-highlight-color: transparent;
@@ -223,4 +226,51 @@ a:focus-visible {
   .admin-table thead { display: none; }
   .admin-table tbody tr { display: block; padding: 0.5rem 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
   .admin-table tbody tr:first-child { border-top: 0; }
+}
+
+
+/* ---- Consumer redesign helpers ---- */
+
+/* Loading placeholder: a slow sweep on the raised surface. */
+@keyframes skeleton-sweep {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background-color: #1e1a16;
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 240, 225, 0.06) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+/* Dialog/sheet backdrop. */
+.scrim {
+  background-color: rgba(10, 8, 6, 0.66);
+}
+
+/* Blurred copy of a poster behind a contained image/video. It only
+   fills the empty bars; the media itself is never scaled to cover. */
+.media-backdrop {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(28px) saturate(1.2) brightness(0.55);
+  pointer-events: none;
+}
+
+/* Thin themed scrollbars for desktop lists; phones keep native. */
+@media (hover: hover) {
+  .themed-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 240, 225, 0.18) transparent;
+  }
+}
+
+::selection {
+  background: rgba(245, 89, 6, 0.45);
 }

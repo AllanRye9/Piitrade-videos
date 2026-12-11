@@ -45,21 +45,21 @@ export default function SystemPage() {
           <Card className="p-5 space-y-3">
             <h2 className="text-white font-semibold">Service</h2>
             <dl className="grid grid-cols-2 gap-y-3 text-sm">
-              <dt className="text-white/50">Database</dt>
+              <dt className="text-fg-muted">Database</dt>
               <dd>{sys.db.ok ? <Badge tone="green">Connected · {sys.db.ms} ms</Badge> : <Badge tone="red">Down — {sys.db.error}</Badge>}</dd>
-              <dt className="text-white/50">Migrations</dt>
+              <dt className="text-fg-muted">Migrations</dt>
               <dd>
                 {sys.migrations ? (
                   <span className="space-x-2">
                     <Badge tone={sys.migrations.applied >= sys.migrations.expected && !sys.migrations.failed ? 'green' : 'red'}>{sys.migrations.applied} of {sys.migrations.expected} applied</Badge>
                     {sys.migrations.failed > 0 && <Badge tone="red">{sys.migrations.failed} failed</Badge>}
                   </span>
-                ) : <span className="text-white/40">unknown</span>}
+                ) : <span className="text-fg-faint">unknown</span>}
               </dd>
-              {sys.migrations?.latest && (<><dt className="text-white/50">Latest</dt><dd className="text-white/80 break-all text-xs">{sys.migrations.latest}</dd></>)}
-              <dt className="text-white/50">Uptime</dt><dd className="text-white">{uptime(sys.runtime.uptimeSeconds)}</dd>
-              <dt className="text-white/50">Memory</dt><dd className="text-white">{sys.runtime.rssMb} MB</dd>
-              <dt className="text-white/50">Runtime</dt><dd className="text-white">Node {sys.runtime.node.replace(/^v/, '')} · {sys.runtime.env}{sys.runtime.version ? ` · v${sys.runtime.version}` : ''}</dd>
+              {sys.migrations?.latest && (<><dt className="text-fg-muted">Latest</dt><dd className="text-fg break-all text-xs">{sys.migrations.latest}</dd></>)}
+              <dt className="text-fg-muted">Uptime</dt><dd className="text-white">{uptime(sys.runtime.uptimeSeconds)}</dd>
+              <dt className="text-fg-muted">Memory</dt><dd className="text-white">{sys.runtime.rssMb} MB</dd>
+              <dt className="text-fg-muted">Runtime</dt><dd className="text-white">Node {sys.runtime.node.replace(/^v/, '')} · {sys.runtime.env}{sys.runtime.version ? ` · v${sys.runtime.version}` : ''}</dd>
             </dl>
             {sys.migrations && sys.migrations.applied < sys.migrations.expected && (
               <p className="text-red-300 text-sm">This build ships more migrations than the database has. Run <code>npx prisma migrate deploy</code> — the Docker entrypoint does this on start.</p>
@@ -68,15 +68,15 @@ export default function SystemPage() {
 
           <Card className="p-5">
             <h2 className="text-white font-semibold mb-3">Configuration</h2>
-            <ul className="divide-y divide-white/5">
+            <ul className="divide-y divide-line">
               {Object.entries(CONFIG).map(([k, [name, why, required]]) => {
                 const on = !!sys.config[k];
                 return (
                   <li key={k} className="py-2.5 flex items-start gap-3">
-                    {on ? <CheckCircle2 size={18} className="text-emerald-400 mt-0.5 shrink-0" /> : <XCircle size={18} className={required ? 'text-red-400 mt-0.5 shrink-0' : 'text-white/25 mt-0.5 shrink-0'} />}
+                    {on ? <CheckCircle2 size={18} className="text-emerald-400 mt-0.5 shrink-0" /> : <XCircle size={18} className={required ? 'text-red-400 mt-0.5 shrink-0' : 'text-fg-faint mt-0.5 shrink-0'} />}
                     <div className="min-w-0">
                       <p className="text-white text-sm"><code>{name}</code> {!on && required && <Badge tone="red">recommended</Badge>}</p>
-                      <p className="text-white/45 text-xs">{why}</p>
+                      <p className="text-fg-faint text-xs">{why}</p>
                     </div>
                   </li>
                 );

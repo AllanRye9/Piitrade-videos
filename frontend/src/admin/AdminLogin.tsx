@@ -51,14 +51,14 @@ export default function AdminLogin() {
       </form>
 
       {setup.data?.needsSetup ? (
-        <p className="text-white/50 text-xs text-center">
+        <p className="text-fg-muted text-xs text-center">
           No admin exists yet.{' '}
           <Link to={`${ADMIN_BASE}/register`} className="text-brand-amber font-semibold">
             Register the first (primary) admin
           </Link>
         </p>
       ) : (
-        <p className="text-white/35 text-xs text-center">Need an account? Ask the primary admin to create one for you.</p>
+        <p className="text-fg-faint text-xs text-center">Need an account? Ask the primary admin to create one for you.</p>
       )}
     </AuthShell>
   );

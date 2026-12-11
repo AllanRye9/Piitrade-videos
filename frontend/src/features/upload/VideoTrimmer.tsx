@@ -182,14 +182,14 @@ export default function VideoTrimmer({ previewUrl, duration, maxSeconds, value, 
   if (!hasPreview) {
     const maxStart = Math.max(0, duration - MIN_SECONDS);
     return (
-      <div className="rounded-xl bg-neutral-800 p-4 space-y-3">
+      <div className="rounded-card bg-raised p-4 space-y-3">
         <p className="text-white text-sm font-medium">Choose which {maxSeconds} seconds to post</p>
-        <p className="text-white/50 text-xs">
+        <p className="text-fg-muted text-xs">
           This video is {Math.round(duration)}s long and your browser can't preview this format, so pick where the clip
           should start — we'll keep up to {maxSeconds}s from there.
         </p>
         <label className="block">
-          <span className="flex justify-between text-xs text-white/60 mb-1">
+          <span className="flex justify-between text-xs text-fg-muted mb-1">
             <span>Start at {formatTime(value.start)}</span>
             <span>
               Keeps {formatTime(value.start)} – {formatTime(value.end)} ({round(length)}s)
@@ -220,7 +220,7 @@ export default function VideoTrimmer({ previewUrl, duration, maxSeconds, value, 
 
   return (
     <div className="space-y-3">
-      <div className="relative rounded-xl overflow-hidden bg-black">
+      <div className="relative rounded-card overflow-hidden bg-black">
         <video
           ref={videoRef}
           src={previewUrl ?? undefined}
@@ -262,7 +262,7 @@ export default function VideoTrimmer({ previewUrl, duration, maxSeconds, value, 
       {/* Timeline of the WHOLE video; the lit window is what gets posted. */}
       <div
         ref={trackRef}
-        className="relative h-14 mx-5 rounded-lg bg-white/10 select-none touch-none"
+        className="relative h-14 mx-5 rounded-tile bg-white/10 select-none touch-none"
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
@@ -322,19 +322,19 @@ export default function VideoTrimmer({ previewUrl, duration, maxSeconds, value, 
       </div>
 
       <div className="flex items-center justify-between text-xs">
-        <span className="text-white/60">{formatTime(value.start)}</span>
-        <span className={`font-semibold ${length > maxSeconds + 0.05 ? 'text-red-400' : 'text-white'}`}>
-          {round(length)}s <span className="text-white/40 font-normal">of {maxSeconds}s max</span>
+        <span className="text-fg-muted">{formatTime(value.start)}</span>
+        <span className={`font-semibold ${length > maxSeconds + 0.05 ? 'text-like' : 'text-white'}`}>
+          {round(length)}s <span className="text-fg-faint font-normal">of {maxSeconds}s max</span>
         </span>
-        <span className="text-white/60">{formatTime(value.end)}</span>
+        <span className="text-fg-muted">{formatTime(value.end)}</span>
       </div>
 
       <div className="flex items-center justify-between">
-        <p className="text-white/40 text-[11px]">Drag the ends to trim, or drag the middle to slide the clip.</p>
+        <p className="text-fg-faint text-[11px]">Drag the ends to trim, or drag the middle to slide the clip.</p>
         <button
           type="button"
           onClick={resetToFirstWindow}
-          className="flex items-center gap-1 text-[11px] text-white/60 underline shrink-0 ml-3"
+          className="flex items-center gap-1 text-[11px] text-fg-muted underline shrink-0 ml-3"
         >
           <RotateCcw size={11} /> Reset
         </button>

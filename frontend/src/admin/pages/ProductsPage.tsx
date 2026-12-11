@@ -40,9 +40,9 @@ function ProductForm({ initial, onClose, onSaved }: { initial?: ProductRecord; o
         </Field>
       </div>
       <Field label="Image" hint={initial ? 'Leave empty to keep the current image' : 'Used for visual search matching'}>
-        <input type="file" accept="image/*" onChange={(e) => setImage(e.target.files?.[0] ?? null)} className="block w-full text-sm text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white file:text-sm" />
+        <input type="file" accept="image/*" onChange={(e) => setImage(e.target.files?.[0] ?? null)} className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-tile file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white file:text-sm" />
       </Field>
-      {preview && <img src={preview} alt="" className="h-32 rounded-lg object-cover bg-white/5" />}
+      {preview && <img src={preview} alt="" className="h-32 rounded-tile object-cover bg-white/5" />}
     </FormModal>
   );
 }

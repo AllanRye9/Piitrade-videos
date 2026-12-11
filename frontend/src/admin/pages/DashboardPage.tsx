@@ -21,13 +21,13 @@ const METRICS: Array<{ key: MetricKey; label: string; icon: typeof Users }> = [
 function Kpi({ label, icon: Icon, block, active, onClick }: { label: string; icon: typeof Users; block: SeriesBlock; active: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active} className="text-left">
-      <Card className={cx('p-4 h-full transition-colors', active ? 'border-brand-amber/60 bg-brand-orange/[0.06]' : 'hover:border-white/20')}>
-        <div className="flex items-center justify-between text-white/50">
+      <Card className={cx('p-4 h-full transition-colors', active ? 'ring-brand-orange/70 bg-brand-orange/[0.07]' : 'hover:bg-hover/40')}>
+        <div className="flex items-center justify-between text-fg-muted">
           <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
           <Icon size={15} />
         </div>
         <div className="mt-2 flex items-baseline gap-2">
-          <span className="text-white text-2xl font-bold tabular-nums">{fmtNum(block.total)}</span>
+          <span className="text-fg text-3xl font-extrabold tracking-tight tabular-nums">{fmtNum(block.total)}</span>
           <Delta now={block.total} previous={block.previous} />
         </div>
         <Sparkline data={block.series} />
@@ -40,7 +40,7 @@ function Panel({ title, action, children, className }: { title: string; action?:
   return (
     <Card className={cx('p-4', className)}>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-white font-semibold text-sm">{title}</h2>
+        <h2 className="text-fg font-bold text-sm">{title}</h2>
         {action}
       </div>
       {children}
@@ -52,7 +52,7 @@ function Attention({ to, tone, icon: Icon, children }: { to: string; tone: 'ambe
   return (
     <Link
       to={`${ADMIN_BASE}/${to}`}
-      className={cx('flex items-center gap-2 rounded-lg border px-3 py-2 text-sm', tone === 'red' ? 'border-red-500/40 bg-red-500/10 text-red-200' : 'border-amber-500/40 bg-amber-500/10 text-amber-200')}
+      className={cx('flex items-center gap-2 rounded-tile border px-3 py-2 text-sm', tone === 'red' ? 'border-red-500/40 bg-red-500/10 text-red-200' : 'border-amber-500/40 bg-amber-500/10 text-amber-200')}
     >
       <Icon size={15} className="shrink-0" />
       <span className="flex-1">{children}</span>
@@ -137,7 +137,7 @@ export default function DashboardPage() {
           </Panel>
         )}
         {a?.topShops && (
-          <Panel title="Top partners by clicks" action={a.partners && <span className="text-xs text-white/40">{a.partners.activeShops} active of {a.partners.totalShops}</span>}>
+          <Panel title="Top partners by clicks" action={a.partners && <span className="text-xs text-fg-faint">{a.partners.activeShops} active of {a.partners.totalShops}</span>}>
             <BarList rows={a.topShops.map((t) => ({ key: t.siteId, label: t.name, value: t.clicks }))} empty="No clicks to partners in this period yet." />
           </Panel>
         )}
@@ -149,12 +149,12 @@ export default function DashboardPage() {
         {s && (
           <Panel title="Platform totals">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              {s.users && <div><dt className="text-white/40 text-xs flex items-center gap-1"><Users size={12} /> Users</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.users.total)} <span className="text-white/30 font-normal text-xs">{s.users.suspended} suspended</span></dd></div>}
-              {s.videos && <div><dt className="text-white/40 text-xs flex items-center gap-1"><Film size={12} /> Videos</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.videos.total)}</dd></div>}
-              {s.videos && <div><dt className="text-white/40 text-xs flex items-center gap-1"><Eye size={12} /> Views</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.videos.totalViews)}</dd></div>}
-              {s.videos && <div><dt className="text-white/40 text-xs flex items-center gap-1"><Heart size={12} /> Likes · shares</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.videos.totalLikes)} · {fmtNum(s.videos.totalShares)}</dd></div>}
-              {s.comments && <div><dt className="text-white/40 text-xs flex items-center gap-1"><MessageSquare size={12} /> Comments</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.comments.total)}</dd></div>}
-              {s.products && <div><dt className="text-white/40 text-xs flex items-center gap-1"><ShoppingBag size={12} /> Products</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.products.total)}</dd></div>}
+              {s.users && <div><dt className="text-fg-faint text-xs flex items-center gap-1"><Users size={12} /> Users</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.users.total)} <span className="text-fg-faint font-normal text-xs">{s.users.suspended} suspended</span></dd></div>}
+              {s.videos && <div><dt className="text-fg-faint text-xs flex items-center gap-1"><Film size={12} /> Videos</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.videos.total)}</dd></div>}
+              {s.videos && <div><dt className="text-fg-faint text-xs flex items-center gap-1"><Eye size={12} /> Views</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.videos.totalViews)}</dd></div>}
+              {s.videos && <div><dt className="text-fg-faint text-xs flex items-center gap-1"><Heart size={12} /> Likes · shares</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.videos.totalLikes)} · {fmtNum(s.videos.totalShares)}</dd></div>}
+              {s.comments && <div><dt className="text-fg-faint text-xs flex items-center gap-1"><MessageSquare size={12} /> Comments</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.comments.total)}</dd></div>}
+              {s.products && <div><dt className="text-fg-faint text-xs flex items-center gap-1"><ShoppingBag size={12} /> Products</dt><dd className="text-white font-semibold tabular-nums">{fmtNum(s.products.total)}</dd></div>}
             </dl>
           </Panel>
         )}
@@ -163,10 +163,10 @@ export default function DashboardPage() {
       {sys && (
         <Panel title="System health" className="mt-3" action={<Link to={`${ADMIN_BASE}/system`} className="text-xs text-brand-amber">Details →</Link>}>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-            <span className="flex items-center gap-2"><Activity size={14} className="text-white/40" /> Database <Badge tone={sys.db.ok ? 'green' : 'red'}>{sys.db.ok ? `${sys.db.ms} ms` : 'down'}</Badge></span>
-            {sys.migrations && <span className="flex items-center gap-2 text-white/70">Migrations <Badge tone={migrationsBehind ? 'red' : 'green'}>{sys.migrations.applied}/{sys.migrations.expected}</Badge></span>}
-            <span className="text-white/70">Uptime <b className="text-white">{fmtUptime(sys.runtime.uptimeSeconds)}</b></span>
-            <span className="text-white/70">Memory <b className="text-white">{sys.runtime.rssMb} MB</b></span>
+            <span className="flex items-center gap-2"><Activity size={14} className="text-fg-faint" /> Database <Badge tone={sys.db.ok ? 'green' : 'red'}>{sys.db.ok ? `${sys.db.ms} ms` : 'down'}</Badge></span>
+            {sys.migrations && <span className="flex items-center gap-2 text-fg-muted">Migrations <Badge tone={migrationsBehind ? 'red' : 'green'}>{sys.migrations.applied}/{sys.migrations.expected}</Badge></span>}
+            <span className="text-fg-muted">Uptime <b className="text-white">{fmtUptime(sys.runtime.uptimeSeconds)}</b></span>
+            <span className="text-fg-muted">Memory <b className="text-white">{sys.runtime.rssMb} MB</b></span>
           </div>
         </Panel>
       )}
@@ -192,7 +192,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {s && Object.keys(s).length === 0 && <Card className="p-6 text-white/60 text-sm">No sections have been enabled for your account yet. Ask the primary admin to grant you permissions.</Card>}
+      {s && Object.keys(s).length === 0 && <Card className="p-6 text-fg-muted text-sm">No sections have been enabled for your account yet. Ask the primary admin to grant you permissions.</Card>}
     </>
   );
 }

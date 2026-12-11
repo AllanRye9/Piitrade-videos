@@ -39,10 +39,10 @@ function PermissionMatrix({ resources, value, onChange }: { resources: ResourceD
         <Button size="sm" onClick={() => onChange(all.filter((p) => p.endsWith('.view')))}>Read-only</Button>
         <Button size="sm" onClick={() => onChange([])}>None</Button>
       </div>
-      <div className="border border-white/10 rounded-lg overflow-x-auto">
+      <div className="border border-line rounded-tile overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-white/[0.03] text-white/45 text-[11px] uppercase tracking-wide">
+            <tr className="bg-white/[0.03] text-fg-faint text-[11px] uppercase tracking-wide">
               <th className="text-left px-3 py-2">Section</th>
               {ACTIONS.map((a) => <th key={a} className="px-3 py-2 capitalize">{a}</th>)}
               <th className="px-3 py-2">All</th>
@@ -50,8 +50,8 @@ function PermissionMatrix({ resources, value, onChange }: { resources: ResourceD
           </thead>
           <tbody>
             {resources.map((r) => (
-              <tr key={r.key} className="border-t border-white/5">
-                <td className="px-3 py-2 text-white/85">{r.label}</td>
+              <tr key={r.key} className="border-t border-line">
+                <td className="px-3 py-2 text-fg">{r.label}</td>
                 {ACTIONS.map((a) => (
                   <td key={a} className="px-3 py-2 text-center">
                     {r.actions.includes(a) ? (
@@ -69,7 +69,7 @@ function PermissionMatrix({ resources, value, onChange }: { resources: ResourceD
           </tbody>
         </table>
       </div>
-      <p className="text-white/35 text-[11px] mt-2">Admin management and the activity log are always primary-admin only.</p>
+      <p className="text-fg-faint text-[11px] mt-2">Admin management and the activity log are always primary-admin only.</p>
     </div>
   );
 }
@@ -106,7 +106,7 @@ function AdminForm({ initial, resources, onClose, onSaved }: { initial?: AdminRe
         <input type="password" required={!initial} minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
       </Field>
       <div>
-        <p className="text-white/70 text-xs font-medium mb-1.5">Permissions</p>
+        <p className="text-fg-muted text-xs font-medium mb-1.5">Permissions</p>
         <PermissionMatrix resources={resources} value={permissions} onChange={setPermissions} />
       </div>
     </FormModal>
@@ -156,10 +156,10 @@ export default function AdminsPage() {
                 <tr key={a.id}>
                   <Td>
                     <p className="text-white font-medium">{a.name || a.email}</p>
-                    {a.name && <p className="text-white/40 text-xs">{a.email}</p>}
+                    {a.name && <p className="text-fg-faint text-xs">{a.email}</p>}
                   </Td>
                   <Td><Badge tone={primary ? 'orange' : 'blue'}>{primary ? 'Primary' : 'Secondary'}</Badge></Td>
-                  <Td className="text-white/70">{primary ? 'Full control' : `${a.permissions.length} of ${total || '…'} permissions`}</Td>
+                  <Td className="text-fg-muted">{primary ? 'Full control' : `${a.permissions.length} of ${total || '…'} permissions`}</Td>
                   <Td><Badge tone={a.disabled ? 'red' : 'green'}>{a.disabled ? 'Disabled' : 'Active'}</Badge></Td>
                   <Td className="whitespace-nowrap">{fmtDateTime(a.lastLoginAt)}</Td>
                   <Td className="text-right whitespace-nowrap">
@@ -179,7 +179,7 @@ export default function AdminsPage() {
       )}
 
       {admins.data && admins.data.admins.length === 1 && (
-        <Card className={cx('mt-4 p-4 text-sm text-white/55')}>You haven’t added any secondary admins yet. Use “Add admin” to create one and pick which sections they can view, create, edit or delete.</Card>
+        <Card className={cx('mt-4 p-4 text-sm text-fg-muted')}>You haven’t added any secondary admins yet. Use “Add admin” to create one and pick which sections they can view, create, edit or delete.</Card>
       )}
 
       {editing && <AdminForm initial={editing === 'new' ? undefined : editing} resources={resources} onClose={() => setEditing(null)} onSaved={admins.reload} />}

@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space.md,
     alignItems: 'flex-start',
-    backgroundColor: 'rgba(28,28,30,0.96)',
+    backgroundColor: 'rgba(38,33,28,0.96)',
     borderRadius: radius.lg,
     padding: space.lg,
     borderWidth: StyleSheet.hairlineWidth,

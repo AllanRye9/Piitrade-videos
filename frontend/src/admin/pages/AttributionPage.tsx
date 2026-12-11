@@ -33,25 +33,25 @@ function Guardrail({ days }: { days: number }) {
   return (
     <section>
       <h2 className="text-white font-semibold mb-1">Do tags hurt viewing?</h2>
-      <p className="text-white/45 text-sm mb-3">Selling must not cost watch time. A random {data.holdoutPct}% of viewers is shown no tags on tagged videos, so their viewing can be compared fairly.</p>
+      <p className="text-fg-faint text-sm mb-3">Selling must not cost watch time. A random {data.holdoutPct}% of viewers is shown no tags on tagged videos, so their viewing can be compared fairly.</p>
       <Card className="p-4 mb-3">
         <div className="flex flex-wrap items-center gap-3">
           <Badge tone={v.tone}>{v.title}</Badge>
           {c.verdict !== 'insufficient_data' && (
-            <span className="text-white/60 text-sm">
+            <span className="text-fg-muted text-sm">
               Difference in video watched: <b className="text-white">{signed(c.deltaWatchThrough)}</b>
               {c.ci95[0] !== null && c.ci95[1] !== null && <> (95% range {signed(c.ci95[0])} to {signed(c.ci95[1])})</>}
             </span>
           )}
         </div>
-        <p className="text-white/70 text-sm mt-2">{v.body(data)}</p>
+        <p className="text-fg-muted text-sm mt-2">{v.body(data)}</p>
       </Card>
       <Table>
         <thead><tr><Th>Group</Th><Th>Viewings</Th><Th>Video watched</Th><Th>Finished (90%+)</Th><Th>Avg. time</Th></tr></thead>
         <tbody>
           {rows.map(([label, s, hint]) => (
             <tr key={label}>
-              <Td><p className="text-white font-medium">{label}</p><p className="text-white/40 text-xs">{hint}</p></Td>
+              <Td><p className="text-white font-medium">{label}</p><p className="text-fg-faint text-xs">{hint}</p></Td>
               <Td className="tabular-nums">{fmtNum(s.sessions)}</Td>
               <Td className="tabular-nums">{s.sessions ? pct(s.watchThrough) : '—'}</Td>
               <Td className="tabular-nums">{s.sessions ? pct(s.completionRate) : '—'}</Td>
@@ -81,7 +81,7 @@ function Guardrail({ days }: { days: number }) {
               ))}
             </tbody>
           </Table>
-          <p className="text-white/35 text-xs mt-2">Save rate = saves ÷ tags shown. Open rate = shop links opened ÷ tags shown. Sale rate = sales ÷ opens.</p>
+          <p className="text-fg-faint text-xs mt-2">Save rate = saves ÷ tags shown. Open rate = shop links opened ÷ tags shown. Sale rate = sales ÷ opens.</p>
         </div>
       )}
     </section>
@@ -91,9 +91,9 @@ function Guardrail({ days }: { days: number }) {
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <Card className="p-4">
-      <p className="text-white/50 text-xs font-medium uppercase tracking-wide">{label}</p>
+      <p className="text-fg-muted text-xs font-medium uppercase tracking-wide">{label}</p>
       <p className="text-white text-xl font-bold mt-2 tabular-nums break-words">{value}</p>
-      {sub && <p className="text-white/40 text-xs mt-1">{sub}</p>}
+      {sub && <p className="text-fg-faint text-xs mt-1">{sub}</p>}
     </Card>
   );
 }

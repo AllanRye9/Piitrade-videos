@@ -41,7 +41,7 @@ export default function ActivityPage() {
                   <Td>
                     <Badge tone={tone(e.action)}>{e.action}</Badge>
                   </Td>
-                  <Td className="max-w-[420px] truncate text-white/60">{e.detail || e.targetId || '—'}</Td>
+                  <Td className="max-w-[420px] truncate text-fg-muted">{e.detail || e.targetId || '—'}</Td>
                 </tr>
               ))}
             </tbody>

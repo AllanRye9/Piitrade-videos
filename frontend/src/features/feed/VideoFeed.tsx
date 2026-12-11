@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronUp, ChevronDown } from 'lucide-react';
 import type { Video } from '../../lib/types';
 import VideoCard from './VideoCard';
 
@@ -58,13 +59,53 @@ export default function VideoFeed({ videos, onNearEnd }: Props) {
     return () => observer.disconnect();
   }, [videos.length]);
 
+  const goTo = useCallback(
+    (index: number) => {
+      const container = containerRef.current;
+      if (!container) return;
+      const clamped = Math.max(0, Math.min(videos.length - 1, index));
+      const target = container.children[clamped] as HTMLElement | undefined;
+      if (target) container.scrollTo({ top: target.offsetTop, behavior: 'smooth' });
+    },
+    [videos.length]
+  );
+
+  // Arrow keys step through the feed on desktop; ignored while typing in a field or when a dialog is open.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      goTo(activeIndex + (e.key === 'ArrowDown' ? 1 : -1));
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeIndex, goTo]);
+
+  const arrow =
+    'flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-fg hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none';
+
   return (
-    <div ref={containerRef} className="h-full w-full overflow-y-scroll snap-y-mandatory no-scrollbar">
-      {videos.map((video, i) => (
-        <div key={video.id} data-index={i} className="h-full w-full snap-start">
-          <VideoCard video={video} active={i === activeIndex} />
-        </div>
-      ))}
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="h-full w-full overflow-y-scroll snap-y-mandatory no-scrollbar">
+        {videos.map((video, i) => (
+          <div key={video.id} data-index={i} className="h-full w-full snap-start flex justify-center lg:py-3">
+            <div className="relative h-full w-full max-w-[440px] lg:max-w-[460px]">
+              <VideoCard video={video} active={i === activeIndex} railOutside />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="hidden lg:flex absolute right-5 top-1/2 -translate-y-1/2 flex-col gap-3">
+        <button type="button" onClick={() => goTo(activeIndex - 1)} disabled={activeIndex <= 0} aria-label="Previous video" className={arrow}>
+          <ChevronUp size={22} />
+        </button>
+        <button type="button" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= videos.length - 1} aria-label="Next video" className={arrow}>
+          <ChevronDown size={22} />
+        </button>
+      </div>
     </div>
   );
 }

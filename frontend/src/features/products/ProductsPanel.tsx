@@ -84,36 +84,36 @@ export default function ProductsPanel({ video, onSaved, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center scrim sm:items-center" onClick={onClose}>
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="products-panel-title"
         onClick={(event) => event.stopPropagation()}
-        className="safe-bottom w-full max-h-[90vh] overflow-y-auto rounded-t-2xl bg-neutral-900 p-4 sm:max-w-lg sm:rounded-2xl"
+        className="safe-bottom w-full max-h-[90vh] overflow-y-auto rounded-t-sheet bg-sheet p-4 sm:max-w-lg sm:rounded-card"
       >
-        <header className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+        <header className="mb-4 flex items-center justify-between border-b border-line pb-3">
           <h2 id="products-panel-title" className="text-sm font-semibold text-white">Pin products</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-white/60"><X size={20} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-fg-muted"><X size={20} /></button>
         </header>
         <div className="space-y-4">
-          <p className="text-xs leading-relaxed text-white/55">Viewers see shop chips during the selected moments and can save products for later.</p>
+          <p className="text-xs leading-relaxed text-fg-muted">Viewers see shop chips during the selected moments and can save products for later.</p>
           {pins === null ? (
-            <p className="text-sm text-white/50">Loading products…</p>
+            <p className="text-sm text-fg-muted">Loading products…</p>
           ) : (
             <ProductsEditor pins={pins} onChange={(next) => { setPins(next); setSaved(false); }} sites={sites} durationMs={durationMs} />
           )}
-          <div className="space-y-2 border-t border-white/10 pt-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-white/60">Suggestions</h3>
+          <div className="space-y-2 border-t border-line pt-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Suggestions</h3>
             <button type="button" onClick={() => void suggest()} disabled={suggesting} className="rounded-full bg-white/10 px-4 py-2 text-sm text-white disabled:opacity-50">
               {suggesting ? 'Looking through your video…' : 'Suggest from my video'}
             </button>
             {suggestions.map((suggestion) => (
-              <div key={suggestion.url} className="flex items-center gap-3 rounded-lg bg-white/5 p-2">
+              <div key={suggestion.url} className="flex items-center gap-3 rounded-tile bg-white/5 p-2">
                 {suggestion.image && <img src={suggestion.image} alt="" className="h-12 w-12 rounded object-cover" />}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-white">{suggestion.title}</p>
-                  <p className="text-[11px] text-white/45">{suggestion.price}</p>
+                  <p className="text-[11px] text-fg-faint">{suggestion.price}</p>
                 </div>
                 <button type="button" onClick={() => addSuggestion(suggestion)} className="text-sm font-semibold text-brand-amber">Add</button>
               </div>
@@ -121,7 +121,7 @@ export default function ProductsPanel({ video, onSaved, onClose }: Props) {
           </div>
           {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
           {saved && <p role="status" className="text-xs text-emerald-300">Products saved.</p>}
-          <button type="button" onClick={() => void save()} disabled={saving || pins === null} className="w-full rounded-xl bg-brand-orange py-3 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" onClick={() => void save()} disabled={saving || pins === null} className="w-full rounded-card bg-brand-orange py-3 text-sm font-semibold text-white disabled:opacity-50">
             {saving ? 'Saving…' : 'Save products'}
           </button>
         </div>

@@ -7,9 +7,9 @@ export const fmtUgx = (n: number) => `UGX ${n.toLocaleString('en-US')}`;
 export function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <Card className="p-4">
-      <p className="text-white/50 text-xs font-medium uppercase tracking-wide">{label}</p>
+      <p className="text-fg-muted text-xs font-medium uppercase tracking-wide">{label}</p>
       <p className="text-white text-xl font-bold mt-2 tabular-nums break-words">{value}</p>
-      {sub && <p className="text-white/40 text-xs mt-1">{sub}</p>}
+      {sub && <p className="text-fg-faint text-xs mt-1">{sub}</p>}
     </Card>
   );
 }
@@ -44,9 +44,9 @@ export const NETWORK_LABEL: Record<string, string> = { mtn: 'MTN', airtel: 'Airt
 
 /** A vertical trail of dated entries — used for an application's follow-up history and a payment's event log. */
 export function Timeline({ items }: { items: Array<{ id: string; title: string; detail?: string; meta: string; at: string; tone?: 'internal' }> }) {
-  if (items.length === 0) return <p className="text-white/40 text-sm">Nothing yet.</p>;
+  if (items.length === 0) return <p className="text-fg-faint text-sm">Nothing yet.</p>;
   return (
-    <ol className="space-y-3 border-l border-white/10 ml-1.5 pl-4">
+    <ol className="space-y-3 border-l border-line ml-1.5 pl-4">
       {items.map((it) => (
         <li key={it.id} className="relative">
           <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-white/40" />
@@ -54,8 +54,8 @@ export function Timeline({ items }: { items: Array<{ id: string; title: string; 
             {it.title}
             {it.tone === 'internal' && <span className="ml-2 align-middle"><Badge tone="amber">Team only</Badge></span>}
           </p>
-          {it.detail && <p className="text-white/65 text-sm break-words">{it.detail}</p>}
-          <p className="text-white/35 text-xs">{it.meta} · {fmtDateTime(it.at)}</p>
+          {it.detail && <p className="text-fg-muted text-sm break-words">{it.detail}</p>}
+          <p className="text-fg-faint text-xs">{it.meta} · {fmtDateTime(it.at)}</p>
         </li>
       ))}
     </ol>
@@ -75,14 +75,14 @@ export function Section({ title, children, actions }: { title: string; children:
 }
 
 export const TabBar = ({ tabs, value, onChange }: { tabs: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) => (
-  <div role="tablist" className="flex gap-1 border-b border-white/10 mb-5 overflow-x-auto">
+  <div role="tablist" className="flex gap-1 border-b border-line mb-5 overflow-x-auto">
     {tabs.map((t) => (
       <button
         key={t.id}
         role="tab"
         aria-selected={value === t.id}
         onClick={() => onChange(t.id)}
-        className={`px-3.5 py-2 text-sm font-semibold whitespace-nowrap -mb-px border-b-2 ${value === t.id ? 'text-white border-brand-orange' : 'text-white/50 border-transparent hover:text-white/80'}`}
+        className={`px-3.5 py-2 text-sm font-semibold whitespace-nowrap -mb-px border-b-2 ${value === t.id ? 'text-white border-brand-orange' : 'text-fg-muted border-transparent hover:text-fg'}`}
       >
         {t.label}
       </button>

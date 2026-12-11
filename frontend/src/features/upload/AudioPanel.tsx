@@ -52,10 +52,10 @@ function SliderRow({
   return (
     <label className="block">
       <span className="flex items-center justify-between text-xs mb-1">
-        <span className="flex items-center gap-1.5 text-white/70">
+        <span className="flex items-center gap-1.5 text-fg-muted">
           {icon} {label}
         </span>
-        <span className={`tabular-nums ${pct === 0 ? 'text-brand-orange font-semibold' : 'text-white/60'}`}>{pct === 0 ? 'Off' : `${pct}%`}</span>
+        <span className={`tabular-nums ${pct === 0 ? 'text-brand-orange font-semibold' : 'text-fg-muted'}`}>{pct === 0 ? 'Off' : `${pct}%`}</span>
       </span>
       <input
         type="range"
@@ -102,17 +102,17 @@ export default function AudioPanel({ audio, clipLength, error, disabled, canPrev
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
-          className="w-full flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-3 text-left disabled:opacity-50"
+          className="w-full flex items-center gap-3 rounded-card border border-line bg-white/5 hover:bg-white/10 px-3.5 py-3 text-left disabled:opacity-50"
         >
           <span className="w-9 h-9 rounded-full bg-brand-orange/15 text-brand-orange flex items-center justify-center shrink-0">
             <Music size={18} />
           </span>
           <span className="min-w-0">
             <span className="block text-white text-sm font-medium">Add audio</span>
-            <span className="block text-white/45 text-xs">Music or a voiceover — MP3, M4A, WAV and more</span>
+            <span className="block text-fg-faint text-xs">Music or a voiceover — MP3, M4A, WAV and more</span>
           </span>
         </button>
-        {error && <p className="text-red-400 text-xs">{error}</p>}
+        {error && <p className="text-like text-xs">{error}</p>}
         {input}
       </div>
     );
@@ -124,14 +124,14 @@ export default function AudioPanel({ audio, clipLength, error, disabled, canPrev
   const shortAudio = audio.duration !== null && clipLength !== null && audio.duration - audio.start < clipLength - 0.5;
 
   return (
-    <div className="rounded-xl border border-white/15 bg-white/5 p-3.5 space-y-3.5">
+    <div className="rounded-card border border-line bg-white/5 p-3.5 space-y-3.5">
       <div className="flex items-center gap-3">
         <span className="w-9 h-9 rounded-full bg-brand-orange/15 text-brand-orange flex items-center justify-center shrink-0">
           <Music size={18} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-white text-sm font-medium truncate">{audio.file.name}</p>
-          <p className="text-white/45 text-xs">
+          <p className="text-fg-faint text-xs">
             {audio.duration !== null ? `${formatTime(audio.duration)} long` : 'Preview not available for this format'}
             {' · '}
             <button type="button" onClick={() => inputRef.current?.click()} disabled={disabled} className="underline disabled:opacity-50">
@@ -144,7 +144,7 @@ export default function AudioPanel({ audio, clipLength, error, disabled, canPrev
           onClick={onRemove}
           disabled={disabled}
           aria-label="Remove added audio"
-          className="tap-target -mr-2 text-white/50 disabled:opacity-50"
+          className="tap-target -mr-2 text-fg-muted disabled:opacity-50"
         >
           <X size={18} />
         </button>
@@ -161,8 +161,8 @@ export default function AudioPanel({ audio, clipLength, error, disabled, canPrev
       {canPickStart && (
         <label className="block">
           <span className="flex items-center justify-between text-xs mb-1">
-            <span className="text-white/70">Start the audio at</span>
-            <span className="tabular-nums text-white/60">{formatTime(audio.start)}</span>
+            <span className="text-fg-muted">Start the audio at</span>
+            <span className="tabular-nums text-fg-muted">{formatTime(audio.start)}</span>
           </span>
           <input
             type="range"
@@ -178,7 +178,7 @@ export default function AudioPanel({ audio, clipLength, error, disabled, canPrev
         </label>
       )}
 
-      <p className="text-white/40 text-[11px] leading-snug">
+      <p className="text-fg-faint text-[11px] leading-snug">
         {shortAudio
           ? 'The audio ends before the clip does — the rest will be quiet. '
           : clipLength !== null
@@ -187,7 +187,7 @@ export default function AudioPanel({ audio, clipLength, error, disabled, canPrev
         The added sound replaces the video's original audio.
         {canPreview ? ' Press play above to hear it.' : ' This format can’t be previewed here, but it will be added when you post.'}
       </p>
-      {error && <p className="text-red-400 text-xs">{error}</p>}
+      {error && <p className="text-like text-xs">{error}</p>}
       {input}
     </div>
   );

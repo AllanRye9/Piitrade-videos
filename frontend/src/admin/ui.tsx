@@ -4,18 +4,18 @@ import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Info, Loader2, 
 export const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
 export const inputCls =
-  'w-full bg-white/5 border border-white/10 text-white text-sm rounded-lg px-3 py-2 outline-none placeholder:text-white/30 focus:border-brand-orange/70 focus:ring-1 focus:ring-brand-orange/40 disabled:opacity-50 [color-scheme:dark]';
+  'w-full bg-white/5 border border-line text-white text-sm rounded-tile px-3 py-2 outline-none placeholder:text-fg-faint focus:border-brand-orange/70 focus:ring-1 focus:ring-brand-orange/40 disabled:opacity-50 [color-scheme:dark]';
 
 const selectCls =
-  'bg-white/5 border border-white/10 text-white text-sm rounded-lg pl-3 pr-8 py-2 outline-none focus:border-brand-orange/70 focus:ring-1 focus:ring-brand-orange/40 [color-scheme:dark]';
+  'bg-white/5 border border-line text-white text-sm rounded-tile pl-3 pr-8 py-2 outline-none focus:border-brand-orange/70 focus:ring-1 focus:ring-brand-orange/40 [color-scheme:dark]';
 
 // ---------- Button ----------
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-brand-orange text-white hover:brightness-110',
   secondary: 'bg-white/10 text-white hover:bg-white/15',
-  danger: 'bg-red-600 text-white hover:bg-red-500',
-  ghost: 'text-white/70 hover:bg-white/10 hover:text-white',
+  danger: 'bg-like text-white hover:brightness-110',
+  ghost: 'text-fg-muted hover:bg-white/10 hover:text-white',
 };
 
 export function Button({
@@ -33,7 +33,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-1.5 rounded-tile font-semibold disabled:opacity-50 disabled:cursor-not-allowed',
         size === 'sm' ? 'text-xs px-2.5 py-1.5' : 'text-sm px-3.5 py-2',
         VARIANTS[variant],
         className
@@ -55,7 +55,7 @@ export function IconButton({ label, danger, className, children, ...rest }: Reac
       title={label}
       className={cx(
         'p-1.5 rounded-md disabled:opacity-40',
-        danger ? 'text-red-400 hover:bg-red-500/15' : 'text-white/60 hover:bg-white/10 hover:text-white',
+        danger ? 'text-red-400 hover:bg-red-500/15' : 'text-fg-muted hover:bg-white/10 hover:text-white',
         className
       )}
       {...rest}
@@ -67,15 +67,15 @@ export function IconButton({ label, danger, className, children, ...rest }: Reac
 
 // ---------- Layout bits ----------
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx('bg-neutral-900 border border-white/10 rounded-xl', className)}>{children}</div>;
+  return <div className={cx('bg-raised ring-1 ring-line rounded-card shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]', className)}>{children}</div>;
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+    <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
       <div className="min-w-0">
-        <h1 className="text-white text-xl font-bold">{title}</h1>
-        {subtitle && <p className="text-white/50 text-sm mt-0.5">{subtitle}</p>}
+        <h1 className="text-fg text-2xl font-extrabold tracking-tight">{title}</h1>
+        {subtitle && <p className="text-fg-muted text-sm mt-1">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -89,7 +89,7 @@ export function Toolbar({ children }: { children: ReactNode }) {
 export function SearchInput({ value, onChange, placeholder = 'Search…' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <div className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[220px] sm:max-w-sm">
-      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-faint" />
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cx(inputCls, 'pl-9')} aria-label={placeholder} />
     </div>
   );
@@ -106,9 +106,9 @@ export function Select({ className, children, ...rest }: React.SelectHTMLAttribu
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="text-white/70 text-xs font-medium">{label}</span>
+      <span className="text-fg-muted text-xs font-medium">{label}</span>
       <div className="mt-1">{children}</div>
-      {hint && <span className="block text-white/35 text-[11px] mt-1">{hint}</span>}
+      {hint && <span className="block text-fg-faint text-[11px] mt-1">{hint}</span>}
     </label>
   );
 }
@@ -143,14 +143,14 @@ export function Table({ children }: { children: ReactNode }) {
   );
 }
 export const Th = ({ children, className }: { children?: ReactNode; className?: string }) => (
-  <th className={cx('px-3 py-2.5 text-[11px] uppercase tracking-wide font-semibold text-white/45 bg-white/[0.03] whitespace-nowrap', className)}>{children}</th>
+  <th className={cx('px-3 py-3 text-[11px] uppercase tracking-wider font-bold text-fg-faint bg-white/[0.03] whitespace-nowrap', className)}>{children}</th>
 );
 export const Td = ({ children, className }: { children?: ReactNode; className?: string }) => (
   <td
     className={cx(
-      'px-3 py-3 text-white/85 align-middle border-t border-white/5',
+      'px-3 py-3.5 text-fg/90 align-middle border-t border-line hover:bg-white/[0.02]',
       'max-xl:flex max-xl:items-center max-xl:justify-between max-xl:gap-4 max-xl:border-t-0 max-xl:py-1.5 max-xl:text-right',
-      'max-xl:before:content-[attr(data-label)] max-xl:before:text-[11px] max-xl:before:uppercase max-xl:before:tracking-wide max-xl:before:text-white/40 max-xl:before:text-left max-xl:before:shrink-0',
+      'max-xl:before:content-[attr(data-label)] max-xl:before:text-[11px] max-xl:before:uppercase max-xl:before:tracking-wide max-xl:before:text-fg-faint max-xl:before:text-left max-xl:before:shrink-0',
       'max-xl:[&.is-actions]:justify-end max-xl:[&.is-actions]:pt-2 max-xl:max-w-none max-xl:[&:first-child]:justify-start max-xl:[&:first-child]:text-left max-xl:[&:first-child]:pt-3',
       className
     )}
@@ -160,9 +160,9 @@ export const Td = ({ children, className }: { children?: ReactNode; className?: 
 );
 
 const TONES = {
-  neutral: 'bg-white/10 text-white/70',
-  green: 'bg-emerald-500/15 text-emerald-300',
-  red: 'bg-red-500/15 text-red-300',
+  neutral: 'bg-white/10 text-fg-muted',
+  green: 'bg-ok/15 text-ok',
+  red: 'bg-like/15 text-[#FF8FA3]',
   amber: 'bg-amber-500/15 text-amber-300',
   orange: 'bg-brand-orange/20 text-brand-amber',
   blue: 'bg-sky-500/15 text-sky-300',
@@ -173,7 +173,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof TONE
 
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-white/50 text-sm">
+    <div className="flex items-center justify-center gap-2 py-16 text-fg-muted text-sm">
       <Loader2 size={16} className="animate-spin" /> {label}
     </div>
   );
@@ -182,8 +182,8 @@ export function Spinner({ label = 'Loading…' }: { label?: string }) {
 export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
     <div className="text-center py-14 px-4">
-      <p className="text-white/80 font-semibold">{title}</p>
-      {hint && <p className="text-white/45 text-sm mt-1">{hint}</p>}
+      <p className="text-fg font-semibold">{title}</p>
+      {hint && <p className="text-fg-faint text-sm mt-1">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -208,7 +208,7 @@ export function Pagination({ page, pages, total, limit, onChange }: { page: numb
   const from = (page - 1) * limit + 1;
   const to = Math.min(total, page * limit);
   return (
-    <div className="flex items-center justify-between gap-3 mt-3 text-sm text-white/55">
+    <div className="flex items-center justify-between gap-3 mt-3 text-sm text-fg-muted">
       <span>
         {from}–{to} of {total.toLocaleString()}
       </span>
@@ -242,16 +242,16 @@ export function Modal({ title, onClose, children, footer, size = 'md' }: { title
 
   const width = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx('w-full bg-neutral-900 border border-white/10 sm:rounded-2xl rounded-t-2xl shadow-2xl flex flex-col max-h-[92dvh]', width)}>
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/10">
-          <h2 className="text-white font-semibold truncate">{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center scrim backdrop-blur-sm p-0 sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx('w-full bg-sheet ring-1 ring-line sm:rounded-card rounded-t-sheet shadow-float flex flex-col max-h-[92dvh]', width)}>
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-line">
+          <h2 className="text-fg font-bold truncate">{title}</h2>
           <IconButton label="Close" onClick={onClose}>
             <X size={18} />
           </IconButton>
         </div>
         <div className="px-5 py-4 overflow-y-auto">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-white/10 flex flex-wrap justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-line flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );
@@ -303,7 +303,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="text-white/75 text-sm">{message}</div>
+      <div className="text-fg-muted text-sm">{message}</div>
       {children}
       {error && <p className="text-red-400 text-sm mt-3">{error}</p>}
     </Modal>
@@ -385,7 +385,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] flex flex-col gap-2 items-end pointer-events-none" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className="pointer-events-auto flex items-center gap-2 bg-neutral-800 border border-white/10 text-white text-sm rounded-lg px-3.5 py-2.5 shadow-xl max-w-sm">
+          <div key={t.id} className="pointer-events-auto flex items-center gap-2 bg-sheet ring-1 ring-line text-fg text-sm rounded-card px-4 py-3 shadow-float max-w-sm">
             {t.tone === 'success' ? <CheckCircle2 size={16} className="text-emerald-400 shrink-0" /> : t.tone === 'error' ? <AlertTriangle size={16} className="text-red-400 shrink-0" /> : <Info size={16} className="text-sky-400 shrink-0" />}
             <span>{t.text}</span>
           </div>
@@ -425,7 +425,7 @@ export class PageErrorBoundary extends Component<{ children: ReactNode }, { erro
       <div className="max-w-md mx-auto text-center py-20">
         <AlertTriangle className="mx-auto text-red-400 mb-3" size={30} />
         <h1 className="text-white font-semibold text-lg">This page hit a problem</h1>
-        <p className="text-white/50 text-sm mt-1">The rest of the dashboard still works. Try again, or open another section.</p>
+        <p className="text-fg-muted text-sm mt-1">The rest of the dashboard still works. Try again, or open another section.</p>
         <Button className="mt-4" onClick={() => this.setState({ error: null })}>Try again</Button>
       </div>
     );

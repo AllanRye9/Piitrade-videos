@@ -10,7 +10,7 @@ interface Props {
 
 const MAX_PINS = 8;
 const inputClass =
-  'min-w-0 w-full rounded-lg bg-white/10 px-2.5 py-2 text-xs text-white outline-none ring-1 ring-transparent placeholder:text-white/35 focus:ring-brand-orange/60';
+  'min-w-0 w-full rounded-tile bg-white/10 px-2.5 py-2 text-xs text-white outline-none ring-1 ring-transparent placeholder:text-fg-faint focus:ring-brand-orange/60';
 
 function seconds(ms: number | null): string {
   return ms === null ? '' : String(Math.round(ms / 100) / 10);
@@ -29,9 +29,9 @@ export default function ProductsEditor({ pins, onChange, sites, durationMs }: Pr
 
   return (
     <div className="space-y-2.5">
-      {pins.length === 0 && <p className="text-xs text-white/40">No products pinned. Add a link to a connected shop’s product.</p>}
+      {pins.length === 0 && <p className="text-xs text-fg-faint">No products pinned. Add a link to a connected shop’s product.</p>}
       {pins.map((pin, index) => (
-        <div key={`${pin.url}-${index}`} className="space-y-2 rounded-lg border border-white/10 p-2.5">
+        <div key={`${pin.url}-${index}`} className="space-y-2 rounded-tile border border-line p-2.5">
           <div className="flex items-center gap-2">
             <input
               value={pin.url}
@@ -40,12 +40,12 @@ export default function ProductsEditor({ pins, onChange, sites, durationMs }: Pr
               aria-label="Product link"
               className={inputClass}
             />
-            <button type="button" onClick={() => onChange(pins.filter((_, i) => i !== index))} aria-label="Remove product" className="shrink-0 p-1 text-red-400">
+            <button type="button" onClick={() => onChange(pins.filter((_, i) => i !== index))} aria-label="Remove product" className="shrink-0 p-1 text-like">
               <Trash2 size={16} />
             </button>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <label className="col-span-3 text-[10px] uppercase tracking-wide text-white/40">
+            <label className="col-span-3 text-[10px] uppercase tracking-wide text-fg-faint">
               Label
               <input
                 value={pin.title}
@@ -55,7 +55,7 @@ export default function ProductsEditor({ pins, onChange, sites, durationMs }: Pr
                 className={`${inputClass} mt-1 normal-case tracking-normal`}
               />
             </label>
-            <label className="text-[10px] uppercase tracking-wide text-white/40">
+            <label className="text-[10px] uppercase tracking-wide text-fg-faint">
               From (s)
               <input
                 type="number"
@@ -67,7 +67,7 @@ export default function ProductsEditor({ pins, onChange, sites, durationMs }: Pr
                 className={`${inputClass} mt-1`}
               />
             </label>
-            <label className="text-[10px] uppercase tracking-wide text-white/40">
+            <label className="text-[10px] uppercase tracking-wide text-fg-faint">
               To (s)
               <input
                 type="number"
@@ -80,7 +80,7 @@ export default function ProductsEditor({ pins, onChange, sites, durationMs }: Pr
                 className={`${inputClass} mt-1`}
               />
             </label>
-            <span className="self-end pb-2 text-[10px] text-white/35">blank = end</span>
+            <span className="self-end pb-2 text-[10px] text-fg-faint">blank = end</span>
           </div>
         </div>
       ))}

@@ -59,7 +59,7 @@ export default function MyAccountPage() {
             <Field label="Name">
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={inputCls} />
             </Field>
-            <div className="flex items-center gap-2 text-sm text-white/60">
+            <div className="flex items-center gap-2 text-sm text-fg-muted">
               Role: <Badge tone={isPrimary ? 'orange' : 'blue'}>{isPrimary ? 'Primary admin' : 'Secondary admin'}</Badge>
             </div>
             <Button type="submit" variant="primary" loading={savingName}>Save</Button>
@@ -93,7 +93,7 @@ export default function MyAccountPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-white/50 text-sm">No permissions assigned yet.</p>
+              <p className="text-fg-muted text-sm">No permissions assigned yet.</p>
             )}
           </Card>
         )}

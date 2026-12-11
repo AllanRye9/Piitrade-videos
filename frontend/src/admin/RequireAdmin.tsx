@@ -9,7 +9,7 @@ export default function RequireAdmin({ children }: { children: React.ReactElemen
   const location = useLocation();
 
   if (loading) {
-    return <div className="min-h-screen bg-neutral-950 flex items-center justify-center text-white/50 text-sm">Loading…</div>;
+    return <div className="min-h-screen bg-canvas flex items-center justify-center text-fg-muted text-sm">Loading…</div>;
   }
   if (!admin) {
     return <Navigate to={`${ADMIN_BASE}/login`} replace state={{ from: location.pathname }} />;
@@ -26,7 +26,7 @@ export function RequirePermission({ permission, primaryOnly, children }: { permi
     <div className="max-w-md mx-auto text-center py-20">
       <ShieldAlert className="mx-auto text-brand-amber mb-3" size={32} />
       <h1 className="text-white font-semibold text-lg">You don’t have access to this section</h1>
-      <p className="text-white/50 text-sm mt-1">Ask the primary admin to grant you the permission if you need it.</p>
+      <p className="text-fg-muted text-sm mt-1">Ask the primary admin to grant you the permission if you need it.</p>
     </div>
   );
 }

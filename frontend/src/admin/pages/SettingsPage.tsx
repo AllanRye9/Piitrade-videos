@@ -23,7 +23,7 @@ function Toggle({ checked, onChange, label, hint, disabled, danger }: { checked:
       </button>
       <span className="min-w-0">
         <span className="block text-white text-sm font-medium">{label}</span>
-        {hint && <span className="block text-white/45 text-xs mt-0.5">{hint}</span>}
+        {hint && <span className="block text-fg-faint text-xs mt-0.5">{hint}</span>}
       </span>
     </label>
   );
@@ -55,10 +55,10 @@ function SectionCard({ icon: Icon, title, desc, dirty, saving, canEdit, onSave, 
   return (
     <Card className="p-5">
       <div className="flex items-start gap-3 mb-4">
-        <span className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-brand-amber shrink-0"><Icon size={18} /></span>
+        <span className="w-9 h-9 rounded-tile bg-white/5 flex items-center justify-center text-brand-amber shrink-0"><Icon size={18} /></span>
         <div className="flex-1 min-w-0">
           <h2 className="text-white font-semibold">{title}</h2>
-          <p className="text-white/50 text-sm">{desc}</p>
+          <p className="text-fg-muted text-sm">{desc}</p>
         </div>
         {dirty && <Badge tone="amber">Unsaved</Badge>}
       </div>
@@ -134,7 +134,7 @@ export default function SettingsPage() {
             <Num label="Max per visit" hint="0 = never" value={g.maxPerSession} min={0} max={50} disabled={!canEdit} onChange={(n) => edit('guestPrompt', { maxPerSession: n })} />
             <Num label="Auto-hide after (s)" value={g.autoHideSeconds} min={3} max={120} disabled={!canEdit} onChange={(n) => edit('guestPrompt', { autoHideSeconds: n })} />
           </div>
-          <p className="text-xs text-white/50 bg-white/5 rounded-lg p-3">{schedulePreview(g)}</p>
+          <p className="text-xs text-fg-muted bg-white/5 rounded-tile p-3">{schedulePreview(g)}</p>
         </SectionCard>
 
         <SectionCard icon={Megaphone} title="Announcement banner" desc="A short message at the top of the website and in the app. People can dismiss it; it comes back only when you change it." {...section('announcement')}>

@@ -10,10 +10,10 @@ const shortDay = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateStrin
 
 /** "+12%" / "−4%" against the previous period; "new" when there was nothing before. */
 export function Delta({ now, previous, inverse }: { now: number; previous: number; inverse?: boolean }) {
-  if (now === 0 && previous === 0) return <span className="text-white/30 text-xs">no change</span>;
+  if (now === 0 && previous === 0) return <span className="text-fg-faint text-xs">no change</span>;
   if (previous === 0) return <span className="text-emerald-400 text-xs font-semibold">new</span>;
   const pct = Math.round(((now - previous) / previous) * 100);
-  if (pct === 0) return <span className="text-white/40 text-xs">0%</span>;
+  if (pct === 0) return <span className="text-fg-faint text-xs">0%</span>;
   const good = inverse ? pct < 0 : pct > 0;
   return <span className={`text-xs font-semibold tabular-nums ${good ? 'text-emerald-400' : 'text-red-400'}`}>{pct > 0 ? '+' : '−'}{Math.abs(pct)}%</span>;
 }
@@ -34,7 +34,7 @@ export function Sparkline({ data, className = 'text-brand-amber' }: { data: Poin
 export function LineChart({ data, label }: { data: Point[]; label: string }) {
   const id = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
-  if (data.length < 2) return <p className="text-white/40 text-sm">Not enough data yet.</p>;
+  if (data.length < 2) return <p className="text-fg-faint text-sm">Not enough data yet.</p>;
   const W = 600;
   const H = 180;
   const padL = 34;
@@ -89,14 +89,14 @@ export function LineChart({ data, label }: { data: Point[]; label: string }) {
         <text x={padL} y={H - 4} fontSize="10" fill="rgba(255,255,255,0.4)">{shortDay(data[0].day)}</text>
         <text x={W - 4} y={H - 4} textAnchor="end" fontSize="10" fill="rgba(255,255,255,0.4)">{shortDay(data[data.length - 1].day)}</text>
       </svg>
-      <div className="mt-1 h-5 text-xs text-white/70 tabular-nums">{h ? <><b className="text-white">{fmtNum(h.value)}</b> · {shortDay(h.day)}</> : <span className="text-white/30">Hover or touch the chart for daily values</span>}</div>
+      <div className="mt-1 h-5 text-xs text-fg-muted tabular-nums">{h ? <><b className="text-white">{fmtNum(h.value)}</b> · {shortDay(h.day)}</> : <span className="text-fg-faint">Hover or touch the chart for daily values</span>}</div>
     </div>
   );
 }
 
 /** Horizontal bars for ranked lists ("top shops"). */
 export function BarList({ rows, empty }: { rows: Array<{ key: string; label: string; value: number; sub?: string }>; empty: string }) {
-  if (!rows.length) return <p className="text-white/40 text-sm">{empty}</p>;
+  if (!rows.length) return <p className="text-fg-faint text-sm">{empty}</p>;
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <ul className="space-y-2.5">
@@ -104,7 +104,7 @@ export function BarList({ rows, empty }: { rows: Array<{ key: string; label: str
         <li key={r.key}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="text-white truncate">{r.label}</span>
-            <span className="text-white/60 tabular-nums shrink-0">{fmtNum(r.value)}{r.sub ? <span className="text-white/30"> · {r.sub}</span> : null}</span>
+            <span className="text-fg-muted tabular-nums shrink-0">{fmtNum(r.value)}{r.sub ? <span className="text-fg-faint"> · {r.sub}</span> : null}</span>
           </div>
           <div className="mt-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
             <div className="h-full rounded-full bg-brand-orange" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
@@ -126,9 +126,9 @@ export function Funnel({ steps }: { steps: Array<{ label: string; value: number 
           <li key={s.label}>
             <div className="flex items-baseline justify-between text-sm">
               <span className="text-white">{s.label}</span>
-              <span className="text-white/60 tabular-nums">
+              <span className="text-fg-muted tabular-nums">
                 {fmtNum(s.value)}
-                {i > 0 && prev > 0 && <span className="text-white/30"> · {((s.value / prev) * 100).toFixed(s.value / prev < 0.1 ? 1 : 0)}%</span>}
+                {i > 0 && prev > 0 && <span className="text-fg-faint"> · {((s.value / prev) * 100).toFixed(s.value / prev < 0.1 ? 1 : 0)}%</span>}
               </span>
             </div>
             <div className="mt-1 h-2 rounded bg-white/10 overflow-hidden">

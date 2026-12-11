@@ -1,22 +1,19 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
 import type { Video } from '../../lib/types';
 import { api } from '../../lib/api';
-import { mediaUrl } from '../../lib/config';
 import VideoCard from '../feed/VideoCard';
 import Avatar from '../../components/Avatar';
+import { PageHeader, EmptyState, StatusLine, TileGridSkeleton, VideoGrid, PreviewFrame, inputBase } from '../../components/ui';
 import ProfileSettings from './ProfileSettings';
 import { ensureProfileLoaded, getProfileState, subscribeProfile, setProfileAvatar } from './profileStore';
 import { getCommentedVideoIds, getRecentSearches, addRecentSearch, clearRecentSearches } from './profileActivity';
 import {
-  ArrowLeft,
   Heart,
   Bookmark,
   Download,
   MessageCircle,
   Search as SearchIcon,
   X,
-  Play,
   History,
   Camera,
   Loader2,
@@ -32,55 +29,6 @@ const TABS: { id: TabId; label: string; icon: typeof Heart }[] = [
   { id: 'comments', label: 'Comments', icon: MessageCircle },
   { id: 'search', label: 'Search', icon: SearchIcon },
 ];
-
-function VideoThumb({ video, onOpen }: { video: Video; onOpen: (v: Video) => void }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(video)}
-      className="group relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-neutral-900 text-left"
-    >
-      {video.poster ? (
-        <img
-          src={mediaUrl(video.poster)}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover transition-transform group-hover:scale-105"
-        />
-      ) : (
-        <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-neutral-800 to-neutral-900">
-          <Play className="text-white/30" size={28} />
-        </div>
-      )}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2">
-        <p className="text-white text-xs font-medium line-clamp-2">{video.title || 'Untitled'}</p>
-        <div className="flex items-center gap-2 mt-1 text-white/70 text-[10px]">
-          <span className="flex items-center gap-0.5">
-            <Heart size={10} fill={video.liked ? 'currentColor' : 'none'} /> {video.likes}
-          </span>
-          <span className="flex items-center gap-0.5">
-            <MessageCircle size={10} /> {video.comments}
-          </span>
-        </div>
-      </div>
-    </button>
-  );
-}
-
-function EmptyState({ label }: { label: string }) {
-  return <p className="text-white/50 text-sm text-center mt-10 px-6">{label}</p>;
-}
-
-function VideoGrid({ videos, onOpen, emptyLabel }: { videos: Video[]; onOpen: (v: Video) => void; emptyLabel: string }) {
-  if (videos.length === 0) return <EmptyState label={emptyLabel} />;
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 px-3 sm:px-4 pb-6">
-      {videos.map((v) => (
-        <VideoThumb key={v.id} video={v} onOpen={onOpen} />
-      ))}
-    </div>
-  );
-}
 
 export default function ProfilePage() {
   const [videos, setVideos] = useState<Video[]>([]);
@@ -171,202 +119,168 @@ export default function ProfilePage() {
     runSearch(searchQuery);
   }
 
-  return (
-    <div className="h-dvh w-full bg-black flex flex-col overflow-hidden">
-      <div className="safe-top safe-left safe-right flex items-center gap-3 px-3 py-3 border-b border-white/10 shrink-0">
-        <Link to="/" aria-label="Back to feed" className="tap-target -ml-2 text-white flex items-center justify-center">
-          <ArrowLeft size={22} />
-        </Link>
+  const emptyIcon = <Heart size={26} />;
+  const grid = (list: Video[], title: string, hint: string) =>
+    list.length === 0 ? <EmptyState icon={emptyIcon} title={title} hint={hint} /> : <VideoGrid videos={list} onOpen={setPreviewVideo} />;
 
+  return (
+    <div className="h-dvh w-full bg-canvas text-fg flex flex-col overflow-hidden">
+      <PageHeader
+        title={profile.displayName || 'Your profile'}
+        right={
+          <button
+            type="button"
+            onClick={() => setShowSettings(true)}
+            aria-label="Profile settings"
+            className="tap-target -mr-2 flex items-center justify-center rounded-full text-fg-muted hover:text-fg hover:bg-white/5"
+          >
+            <SettingsIcon size={22} />
+          </button>
+        }
+      />
+
+      <section className="shrink-0 flex items-center gap-4 mx-auto w-full max-w-5xl pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-5 pb-4">
         <button
           type="button"
           onClick={() => avatarInputRef.current?.click()}
           disabled={avatarUploading}
           aria-label={profile.avatar ? 'Change profile photo' : 'Add profile photo'}
-          className="relative w-12 h-12 rounded-full overflow-hidden bg-white/10 flex items-center justify-center shrink-0 disabled:opacity-60 ring-2 ring-white/10"
+          className="relative h-20 w-20 rounded-full overflow-hidden bg-raised flex items-center justify-center shrink-0 disabled:opacity-60 ring-2 ring-line"
         >
-          {avatarUploading ? (
-            <Loader2 size={18} className="text-white/70 animate-spin" />
-          ) : (
-            <Avatar src={profile.avatar} size={48} alt="" />
-          )}
+          {avatarUploading ? <Loader2 size={20} className="text-fg-muted animate-spin" /> : <Avatar src={profile.avatar} size={80} alt="" />}
           {!avatarUploading && (
-            <span className="absolute bottom-0 inset-x-0 bg-black/60 flex items-center justify-center py-0.5">
-              <Camera size={10} className="text-white/80" />
+            <span className="absolute bottom-0 inset-x-0 bg-black/60 flex items-center justify-center py-1">
+              <Camera size={12} className="text-white/90" />
             </span>
           )}
         </button>
-        <input
-          ref={avatarInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => handleAvatarChange(e.target.files?.[0] || null)}
-        />
-
+        <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleAvatarChange(e.target.files?.[0] || null)} />
         <div className="flex-1 min-w-0">
-          <h1 className="text-white font-semibold text-base truncate">{profile.displayName || 'Profile'}</h1>
+          <p className="text-lg font-extrabold tracking-tight truncate">{profile.displayName || 'Your profile'}</p>
+          {profile.handle && <p className="text-sm text-fg-faint truncate">@{profile.handle}</p>}
           {profile.avatar && !avatarUploading && (
-            <button type="button" onClick={handleAvatarRemove} className="text-white/40 text-xs underline">
+            <button type="button" onClick={handleAvatarRemove} className="mt-1 text-xs font-semibold text-fg-muted hover:text-fg underline">
               Remove photo
             </button>
           )}
         </div>
+      </section>
+      {avatarError && (
+        <p role="alert" className="safe-left safe-right text-like text-xs text-center py-1.5">
+          {avatarError}
+        </p>
+      )}
 
-        <button
-          type="button"
-          onClick={() => setShowSettings(true)}
-          aria-label="Profile settings"
-          className="tap-target shrink-0 -mr-2 text-white/70"
-        >
-          <SettingsIcon size={22} />
-        </button>
-      </div>
-      {avatarError && <p className="safe-left safe-right text-red-400 text-xs text-center py-1.5 border-b border-white/10">{avatarError}</p>}
-
-      <div className="safe-left safe-right flex items-center gap-1 px-2 py-2 border-b border-white/10 overflow-x-auto no-scrollbar shrink-0">
+      <div role="tablist" aria-label="Your activity" className="shrink-0 flex items-center justify-start sm:justify-center gap-1 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] border-b border-line overflow-x-auto no-scrollbar">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
+            role="tab"
             onClick={() => setTab(id)}
+            aria-selected={tab === id}
             aria-pressed={tab === id}
-            className={`shrink-0 flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
-              tab === id ? 'bg-brand-orange text-white' : 'text-white/60 hover:text-white/90'
-            }`}
+            className={`relative shrink-0 flex items-center gap-1.5 px-4 h-12 text-sm font-bold ${tab === id ? 'text-fg' : 'text-fg-faint hover:text-fg-muted'}`}
           >
             <Icon size={16} />
             {label}
+            {tab === id && <span className="absolute bottom-0 inset-x-3 h-[3px] rounded-full bg-brand-orange" />}
           </button>
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {loading && <p className="text-white/50 text-sm text-center mt-10">Loading…</p>}
-        {!loading && error && (
-          <div className="flex flex-col items-center gap-2 mt-10 px-6 text-center">
-            <p className="text-white/60 text-sm">{error}</p>
-          </div>
-        )}
+      <div className="flex-1 overflow-y-auto themed-scroll">
+        <div className="mx-auto w-full max-w-5xl">
+          {loading && <div className="pt-3"><TileGridSkeleton /></div>}
+          {!loading && error && <StatusLine tone="error">{error}</StatusLine>}
 
-        {!loading && !error && (
-          <div className="pt-3">
-            {tab === 'liked' && (
-              <VideoGrid videos={likedVideos} onOpen={setPreviewVideo} emptyLabel="Videos you like will show up here." />
-            )}
-            {tab === 'favorites' && (
-              <VideoGrid
-                videos={favoriteVideos}
-                onOpen={setPreviewVideo}
-                emptyLabel="Videos you save as a favorite will show up here."
-              />
-            )}
-            {tab === 'downloads' && (
-              <VideoGrid
-                videos={downloadedVideos}
-                onOpen={setPreviewVideo}
-                emptyLabel="Videos you download will show up here."
-              />
-            )}
-            {tab === 'comments' && (
-              <VideoGrid
-                videos={commentedVideos}
-                onOpen={setPreviewVideo}
-                emptyLabel="Videos you've commented on will show up here."
-              />
-            )}
-            {tab === 'search' && (
-              <div>
-                <form onSubmit={handleSearchSubmit} className="px-3 sm:px-4 pb-3">
-                  <div className="relative">
-                    <SearchIcon size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50" />
-                    <input
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search all videos…"
-                      inputMode="search"
-                      autoComplete="off"
-                      aria-label="Search all videos"
-                      className="w-full bg-white/10 text-white text-sm rounded-full pl-9 pr-9 py-2.5 outline-none placeholder:text-white/50"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setSearchResults(null);
-                        }}
-                        aria-label="Clear search"
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-white/60"
-                      >
-                        <X size={16} />
-                      </button>
-                    )}
-                  </div>
-                </form>
-
-                {!searchResults && recentSearches.length > 0 && (
-                  <div className="px-3 sm:px-4 pb-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="flex items-center gap-1.5 text-white/50 text-xs font-medium">
-                        <History size={13} /> Recent searches
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          clearRecentSearches();
-                          setRecentSearches([]);
-                        }}
-                        className="text-white/40 text-xs underline"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {recentSearches.map((q) => (
+          {!loading && !error && (
+            <div className="pt-3">
+              {tab === 'liked' && grid(likedVideos, 'Nothing liked yet', 'Videos you like will show up here.')}
+              {tab === 'favorites' && grid(favoriteVideos, 'No favorites yet', 'Videos you save as a favorite will show up here.')}
+              {tab === 'downloads' && grid(downloadedVideos, 'No downloads yet', 'Videos you download will show up here.')}
+              {tab === 'comments' && grid(commentedVideos, 'No comments yet', 'Videos you’ve commented on will show up here.')}
+              {tab === 'search' && (
+                <div>
+                  <form onSubmit={handleSearchSubmit} className="px-3 sm:px-4 pb-3">
+                    <div className="relative">
+                      <SearchIcon size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg-faint" />
+                      <input
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search all videos"
+                        inputMode="search"
+                        autoComplete="off"
+                        aria-label="Search all videos"
+                        className={`${inputBase} pl-10 pr-10`}
+                      />
+                      {searchQuery && (
                         <button
-                          key={q}
                           type="button"
                           onClick={() => {
-                            setSearchQuery(q);
-                            runSearch(q);
+                            setSearchQuery('');
+                            setSearchResults(null);
                           }}
-                          className="bg-white/10 text-white/80 text-xs rounded-full px-3 py-1.5"
+                          aria-label="Clear search"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-fg-muted"
                         >
-                          {q}
+                          <X size={16} />
                         </button>
-                      ))}
+                      )}
                     </div>
-                  </div>
-                )}
+                  </form>
 
-                {searchLoading && <p className="text-white/50 text-sm text-center mt-6">Searching…</p>}
-                {searchError && <p className="text-red-400 text-sm text-center mt-6">{searchError}</p>}
-                {searchResults && !searchLoading && !searchError && (
-                  <VideoGrid videos={searchResults} onOpen={setPreviewVideo} emptyLabel="No videos matched that search." />
-                )}
-              </div>
-            )}
-          </div>
-        )}
+                  {!searchResults && recentSearches.length > 0 && (
+                    <div className="px-3 sm:px-4 pb-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="flex items-center gap-1.5 text-fg-muted text-xs font-bold">
+                          <History size={13} /> Recent searches
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearRecentSearches();
+                            setRecentSearches([]);
+                          }}
+                          className="text-fg-faint text-xs font-semibold underline"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {recentSearches.map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery(q);
+                              runSearch(q);
+                            }}
+                            className="bg-raised ring-1 ring-line text-fg text-[13px] font-semibold rounded-full px-3 py-1.5 hover:bg-hover"
+                          >
+                            {q}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {searchLoading && <StatusLine>Searching…</StatusLine>}
+                  {searchError && <StatusLine tone="error">{searchError}</StatusLine>}
+                  {searchResults && !searchLoading && !searchError && grid(searchResults, 'No matches', 'No videos matched that search.')}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {showSettings && <ProfileSettings displayName={profile.displayName} handle={profile.handle} onClose={() => setShowSettings(false)} />}
 
       {previewVideo && (
-        <div className="fixed inset-0 z-50 bg-black sm:bg-black/90 flex items-center justify-center">
-          <div className="relative h-full w-full sm:h-[94dvh] sm:max-h-[900px] sm:w-[420px] sm:rounded-2xl sm:overflow-hidden bg-black">
-            <VideoCard video={previewVideo} active />
-            <button
-              type="button"
-              onClick={() => setPreviewVideo(null)}
-              aria-label="Close preview"
-              className="tap-target safe-top absolute top-4 left-3 z-10 text-white bg-black/40 rounded-full flex items-center justify-center"
-            >
-              <ArrowLeft size={20} />
-            </button>
-          </div>
-        </div>
+        <PreviewFrame onClose={() => setPreviewVideo(null)}>
+          <VideoCard video={previewVideo} active />
+        </PreviewFrame>
       )}
     </div>
   );
