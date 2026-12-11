@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { api, isSignedIn, requestSignIn } from './lib/api';
 import GuestNudge from './features/feed/GuestNudge';
 import SiteBanners from './components/SiteBanners';
@@ -8,13 +8,14 @@ import TopBar, { FeedMode } from './components/TopBar';
 import { SideNav, BottomNav } from './components/AppNav';
 import { EmptyState, btnPrimary } from './components/ui';
 import { Film, WifiOff } from 'lucide-react';
-import UploadModal from './features/upload/UploadModal';
 import UploadStatus from './features/upload/UploadStatus';
 import { setUploadedHandler } from './features/upload/uploadManager';
 import ProfileSettings from './features/account/ProfileSettings';
 import NotificationsPanel from './features/account/NotificationsPanel';
 import { registerFirstInteractionAutoUnmute } from './lib/soundPreference';
 import { ensureProfileLoaded, getProfileState, subscribeProfile } from './features/account/profileStore';
+
+const UploadModal = lazy(() => import('./features/upload/UploadModal'));
 
 // How often to refresh the unread-notifications badge in the
 // background. There's no WebSocket/push infra in this app (a real
@@ -198,7 +199,11 @@ export default function App() {
         </div>
       </div>
 
-      {showUpload && <UploadModal onClose={() => setShowUpload(false)} />}
+      {showUpload && (
+        <Suspense fallback={null}>
+          <UploadModal onClose={() => setShowUpload(false)} />
+        </Suspense>
+      )}
       <UploadStatus onUploadAgain={() => setShowUpload(true)} />
       {showSettings && (
         <ProfileSettings displayName={profile.displayName} handle={profile.handle} onClose={() => setShowSettings(false)} />

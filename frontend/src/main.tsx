@@ -1,20 +1,21 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import App from './App';
-import ProfilePage from './features/account/ProfilePage';
-import AccountPage from './features/account/AccountPage';
-import DiscoverPage from './features/feed/DiscoverPage';
-import VideoPermalinkPage from './features/feed/VideoPermalinkPage';
-import HashtagPage from './features/feed/HashtagPage';
-import AuthGate from './features/account/AuthGate';
-import SignInDialog from './features/account/SignInDialog';
-import PartnersPage from './features/account/PartnersPage';
-import TermsPage from './components/legal/TermsPage';
-import PrivacyPage from './components/legal/PrivacyPage';
-import DmcaPage from './components/legal/DmcaPage';
-import AdminApp from './admin/AdminApp';
 import './styles/index.css';
+
+const App = lazy(() => import('./App'));
+const ProfilePage = lazy(() => import('./features/account/ProfilePage'));
+const AccountPage = lazy(() => import('./features/account/AccountPage'));
+const DiscoverPage = lazy(() => import('./features/feed/DiscoverPage'));
+const VideoPermalinkPage = lazy(() => import('./features/feed/VideoPermalinkPage'));
+const HashtagPage = lazy(() => import('./features/feed/HashtagPage'));
+const AuthGate = lazy(() => import('./features/account/AuthGate'));
+const SignInDialog = lazy(() => import('./features/account/SignInDialog'));
+const PartnersPage = lazy(() => import('./features/account/PartnersPage'));
+const TermsPage = lazy(() => import('./components/legal/TermsPage'));
+const PrivacyPage = lazy(() => import('./components/legal/PrivacyPage'));
+const DmcaPage = lazy(() => import('./components/legal/DmcaPage'));
+const AdminApp = lazy(() => import('./admin/AdminApp'));
 
 // Register the app-shell service worker (see public/sw.js) — narrow in
 // scope (shell only, never /api or /uploads) so it can't ever serve
@@ -32,6 +33,7 @@ if ('serviceWorker' in navigator) {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
+      <Suspense fallback={<div className="min-h-dvh bg-canvas" role="status" aria-label="Loading page" />}>
         <Routes>
           {/* Admin dashboard. Owns its own auth provider, so the consumer app
               never loads or calls anything admin-related. The old /admin
@@ -64,6 +66,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/*" element={<App />} />
         </Routes>
         <SignInDialog />
+      </Suspense>
     </BrowserRouter>
   </React.StrictMode>
 );
