@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Compass, Bell, User, Plus, Store, Handshake } from 'lucide-react';
-import { piitradeUrl } from '../lib/config';
+import { Home, Compass, Bell, User, Plus, Store, PlusCircle, Handshake } from 'lucide-react';
+import { PIITRADE_PATHS, piitradeUrl } from '../lib/config';
 
 interface NavProps {
   onUploadClick: () => void;
@@ -114,8 +114,11 @@ export function SideNav({ onUploadClick, onNotificationsClick, unreadCount }: Na
 
       <div className="mt-6 border-t border-line pt-4 flex flex-col gap-1">
         <p className="px-3.5 pb-1 text-xs font-semibold text-fg-faint">On piitrade.com</p>
-        <a href={piitradeUrl('/listings')} target="_blank" rel="noopener noreferrer" className={row(false)}>
+        <a href={piitradeUrl(PIITRADE_PATHS.browse)} target="_blank" rel="noopener noreferrer" className={row(false)}>
           <Store size={20} className="text-brand-orange" /> Browse listings
+        </a>
+        <a href={piitradeUrl(PIITRADE_PATHS.sell)} target="_blank" rel="noopener noreferrer" className={row(false)}>
+          <PlusCircle size={20} className="text-brand-orange" /> Sell something
         </a>
         <Link to="/partners" className={row(false)}>
           <Handshake size={20} className="text-brand-orange" /> Partner with us

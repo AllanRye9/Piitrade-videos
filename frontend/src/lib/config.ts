@@ -31,6 +31,17 @@ export function mediaUrl(path: string | null | undefined): string | undefined {
  */
 export const PIITRADE_SITE_URL = (import.meta.env.VITE_PIITRADE_SITE_URL || 'https://piitrade.com').replace(/\/$/, '');
 
+/**
+ * Where "Browse listings" and "Sell something" land on piitrade.com. Kept in one place so every menu, sidebar and
+ * dialog agrees. If the marketplace's routes differ, override per environment with VITE_PIITRADE_BROWSE_PATH /
+ * VITE_PIITRADE_SELL_PATH instead of editing components.
+ */
+export const PIITRADE_PATHS = {
+  browse: (import.meta.env.VITE_PIITRADE_BROWSE_PATH as string | undefined) || '/listings',
+  sell: (import.meta.env.VITE_PIITRADE_SELL_PATH as string | undefined) || '/listings/create',
+  safety: '/safety',
+} as const;
+
 /** A page on piitrade.com, tagged so the marketplace can attribute the visit to the videos app. */
 export function piitradeUrl(path: string): string {
   const url = new URL(`${PIITRADE_SITE_URL}${path.startsWith('/') ? '' : '/'}${path}`);

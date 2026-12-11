@@ -5,7 +5,7 @@ import type { ProductPin, SiteInfo } from '../../lib/types';
 import { isUploadBusy, startUpload } from './uploadManager';
 import { useAudioSync } from './useAudioSync';
 import type { AudioPreview } from './useAudioSync';
-import { MAX_VIDEO_SECONDS } from '../../lib/config';
+import { MAX_VIDEO_SECONDS, PIITRADE_PATHS, piitradeUrl } from '../../lib/config';
 import { storedSize } from '../../lib/frameStandard';
 import VideoTrimmer from './VideoTrimmer';
 import VideoEditor from './VideoEditor';
@@ -14,7 +14,7 @@ import type { EditState, Range } from './editModel';
 import AudioPanel from './AudioPanel';
 import ProductsEditor from '../products/ProductsEditor';
 import type { AudioSelection } from './AudioPanel';
-import { X, Plus, Scissors, UploadCloud, ShoppingBag, ChevronDown, Wand2 } from 'lucide-react';
+import { X, Scissors, UploadCloud, ShoppingBag, ChevronDown, Wand2, Film, Store, PlusCircle, ExternalLink, RefreshCw } from 'lucide-react';
 
 interface Props {
   onClose: () => void;
@@ -312,44 +312,111 @@ export default function UploadModal({ onClose }: Props) {
     ? { url: audio.url, start: audio.start, audioVolume: audio.audioVolume }
     : null;
 
+  const stepTitle = needsTrim ? 'Trim your video' : file ? 'Edit your video' : 'Upload video';
+  const stepHint = file ? 'Add a title, then post' : 'Share a short clip with the community';
+  const lengthLabel = clipLength ? `${Math.round(clipLength * 10) / 10}s` : null;
+  const card = 'rounded-card bg-white/[0.04] ring-1 ring-line';
+  const field =
+    'w-full rounded-card bg-white/[0.06] px-3.5 py-3 text-sm text-white outline-none ring-1 ring-line transition-shadow placeholder:text-fg-faint focus:ring-2 focus:ring-brand-orange/70';
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center scrim backdrop-blur-sm">
       <div
-        className="animate-sheet-in safe-bottom safe-left safe-right modal-max-h-90 w-full sm:max-w-md bg-sheet ring-1 ring-line shadow-float rounded-t-sheet sm:rounded-card overflow-y-auto"
+        className="animate-sheet-in safe-bottom safe-left safe-right modal-max-h-90 w-full sm:max-w-lg bg-sheet ring-1 ring-line shadow-float rounded-t-sheet sm:rounded-sheet overflow-y-auto"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-          <span className="text-white font-semibold text-sm">{needsTrim ? 'Trim your video' : file ? 'Edit your video' : 'Upload video'}</span>
-          <button type="button" onClick={onClose} aria-label="Close upload dialog" className="tap-target -mr-2 text-fg-muted">
+        {/* Header */}
+        <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-sheet/95 px-4 py-3.5 backdrop-blur">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-brand-amber text-white shadow-lg shadow-brand-orange/25">
+            <Film size={20} strokeWidth={2.2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[15px] font-bold leading-tight text-white">{stepTitle}</h2>
+            <p className="truncate text-xs text-fg-faint">{stepHint}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close upload dialog" className="tap-target -mr-2 rounded-full text-fg-muted hover:bg-white/10 hover:text-white">
             <X size={20} />
           </button>
         </div>
 
-        <div className="p-4 space-y-4">
+        <div className="space-y-5 p-4">
           {!file ? (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={checking}
-              className={`w-full aspect-video rounded-card border-2 border-dashed flex flex-col items-center justify-center text-sm gap-2 disabled:opacity-60 transition-colors ${
-                isDraggingOver ? 'border-brand-orange bg-brand-orange/10 text-white' : 'border-white/20 text-fg-muted'
-              }`}
-            >
-              <Plus size={28} />
-              {checking ? 'Checking video…' : isDraggingOver ? 'Drop to upload' : 'Choose or drop a video file'}
-              <span className="text-fg-faint text-xs">
-                MP4, MOV, WebM &amp; more · up to {MAX_VIDEO_SECONDS}s — longer videos can be trimmed, and you can add your own audio
-              </span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={checking}
+                className={`group relative w-full overflow-hidden rounded-sheet border-2 border-dashed px-5 py-9 text-center transition-all disabled:opacity-60 ${
+                  isDraggingOver
+                    ? 'border-brand-orange bg-brand-orange/15 scale-[1.01]'
+                    : 'border-white/15 bg-gradient-to-b from-white/[0.05] to-transparent hover:border-brand-orange/60 hover:bg-brand-orange/[0.06]'
+                }`}
+              >
+                <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-brand-orange to-brand-amber text-white shadow-lg shadow-brand-orange/30 transition-transform group-hover:scale-105">
+                  <UploadCloud size={30} strokeWidth={2} />
+                </span>
+                <span className="block text-base font-bold text-white">
+                  {checking ? 'Checking video…' : isDraggingOver ? 'Drop to upload' : 'Drag a video here'}
+                </span>
+                <span className="mt-1 block text-sm text-fg-muted">or tap to choose one from your device</span>
+                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-bold text-black">
+                  Select video
+                </span>
+                <span className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-fg-faint">
+                  <span className="rounded-full bg-white/[0.07] px-2.5 py-1">MP4 · MOV · WebM &amp; more</span>
+                  <span className="rounded-full bg-white/[0.07] px-2.5 py-1">Up to {MAX_VIDEO_SECONDS}s</span>
+                  <span className="rounded-full bg-white/[0.07] px-2.5 py-1">Trim &amp; add audio</span>
+                </span>
+              </button>
+
+              <div>
+                <div className="mb-3 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-fg-faint">
+                  <span className="h-px flex-1 bg-line" />
+                  Or head to Piitrade
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <a
+                    href={piitradeUrl(PIITRADE_PATHS.browse)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`group relative flex flex-col gap-2 p-3.5 transition-colors hover:bg-white/[0.08] ${card}`}
+                  >
+                    <ExternalLink size={14} className="absolute right-3 top-3 text-fg-faint group-hover:text-fg-muted" />
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-orange/15 text-brand-orange">
+                      <Store size={18} />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-bold text-white">Browse listings</span>
+                      <span className="block text-xs text-fg-faint">Find something to buy</span>
+                    </span>
+                  </a>
+                  <a
+                    href={piitradeUrl(PIITRADE_PATHS.sell)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`group relative flex flex-col gap-2 p-3.5 transition-colors hover:bg-white/[0.08] ${card}`}
+                  >
+                    <ExternalLink size={14} className="absolute right-3 top-3 text-fg-faint group-hover:text-fg-muted" />
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-orange/15 text-brand-orange">
+                      <PlusCircle size={18} />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-bold text-white">Sell something</span>
+                      <span className="block text-xs text-fg-faint">Post a listing</span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+            </>
           ) : needsTrim && trim && sourceDuration !== null && !editedByTools ? (
             <>
-              <div className="flex items-start gap-2 rounded-tile bg-brand-orange/10 border border-brand-orange/30 px-3 py-2">
-                <Scissors size={16} className="text-brand-orange shrink-0 mt-0.5" />
-                <p className="text-fg text-xs">
-                  Videos on Piitrade can be up to {MAX_VIDEO_SECONDS} seconds. Yours is {Math.round(sourceDuration)}s —
-                  choose the part to post.
+              <div className="flex items-start gap-3 rounded-card border border-brand-orange/30 bg-brand-orange/10 px-3.5 py-3">
+                <Scissors size={16} className="mt-0.5 shrink-0 text-brand-orange" />
+                <p className="text-xs leading-relaxed text-fg">
+                  Videos on Piitrade can be up to {MAX_VIDEO_SECONDS} seconds. Yours is {Math.round(sourceDuration)}s — choose the part to post.
                 </p>
               </div>
               <VideoTrimmer
@@ -364,44 +431,67 @@ export default function UploadModal({ onClose }: Props) {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="text-fg-muted underline text-xs disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-white disabled:opacity-40"
               >
-                Choose a different file
+                <RefreshCw size={13} /> Choose a different file
               </button>
             </>
           ) : previewUrl ? (
-            <PlainPreview src={previewUrl} audio={audioPreview} />
+            <div className="relative">
+              <PlainPreview src={previewUrl} audio={audioPreview} />
+              {lengthLabel && (
+                <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
+                  {lengthLabel}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-white backdrop-blur hover:bg-black/80"
+              >
+                <RefreshCw size={12} /> Change
+              </button>
+            </div>
           ) : (
             // Chosen, but this browser can't decode it well enough to
             // preview locally (see handleFile's probe.onerror) — the
             // file is still valid and will be measured/converted
             // server-side on upload.
-            <div className="w-full aspect-video rounded-card bg-raised flex flex-col items-center justify-center text-fg-muted text-sm gap-2 px-4 text-center">
-              <span className="font-medium text-white break-all">{file.name}</span>
+            <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-card bg-raised px-4 text-center text-sm text-fg-muted ring-1 ring-line">
+              <span className="font-semibold text-white break-all">{file.name}</span>
               <span className="text-xs text-fg-faint">Preview isn't available for this format in-browser — it'll still upload fine.</span>
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="text-brand-amber underline text-xs mt-1">
-                Choose a different file
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="mt-1 inline-flex items-center gap-1.5 text-xs text-brand-amber underline">
+                <RefreshCw size={12} /> Choose a different file
               </button>
             </div>
           )}
+
           {file && previewUrl && clipWindow && sourceLength !== null && probedSize && (
-            <div className="rounded-card border border-line px-3 py-2.5">
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setEditorOpen(true)} className="flex items-center gap-2 text-sm text-white">
-                  <Wand2 size={16} className="text-brand-amber" />
-                  {editedByTools ? 'Edit again' : 'Edit video'}
-                  <span className="text-xs text-fg-faint">cut · speed · crop · colour · text</span>
+            <div className={`${card} p-3`}>
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-amber/15 text-brand-amber">
+                  <Wand2 size={17} />
+                </span>
+                <button type="button" onClick={() => setEditorOpen(true)} className="min-w-0 flex-1 text-left">
+                  <span className="block text-sm font-bold text-white">{editedByTools ? 'Edit again' : 'Edit video'}</span>
+                  <span className="block truncate text-xs text-fg-faint">Cut · speed · crop · colour · text</span>
                 </button>
-                {editedByTools && (
-                  <button type="button" onClick={() => { setEdit(defaultEdit()); setShortWindow(null); }} className="ml-auto text-[11px] text-fg-muted underline">Remove edits</button>
+                {editedByTools ? (
+                  <button type="button" onClick={() => { setEdit(defaultEdit()); setShortWindow(null); }} className="shrink-0 text-[11px] text-fg-muted underline hover:text-white">
+                    Remove edits
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setEditorOpen(true)} className="shrink-0 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/15">
+                    Open
+                  </button>
                 )}
               </div>
-              {editedByTools && <p className="mt-1.5 text-xs text-brand-amber">{describeEdit(clipWindow, edit)} · {Math.round((editedLength ?? 0) * 10) / 10}s</p>}
+              {editedByTools && <p className="mt-2 text-xs text-brand-amber">{describeEdit(clipWindow, edit)} · {Math.round((editedLength ?? 0) * 10) / 10}s</p>}
               {editedByTools && editedLength !== null && !trimValid && (
                 <p role="alert" className="mt-1 text-xs text-red-300">The edited video must be between 1 and {MAX_VIDEO_SECONDS} seconds — open the editor to shorten it.</p>
               )}
               {storedSize(probedSize.width, probedSize.height).changed && (
-                <p className="mt-1.5 text-[11px] text-fg-faint">
+                <p className="mt-2 text-[11px] text-fg-faint">
                   This video is {probedSize.width}×{probedSize.height}. It will be stored at {storedSize(probedSize.width, probedSize.height).width}×{storedSize(probedSize.width, probedSize.height).height} so it plays smoothly.
                 </p>
               )}
@@ -429,19 +519,21 @@ export default function UploadModal({ onClose }: Props) {
           )}
 
           {file && (
-            <div className="rounded-card border border-line">
+            <div className={card}>
               <button
                 type="button"
                 onClick={() => setShowProducts((v) => !v)}
                 aria-expanded={showProducts}
-                className="flex w-full items-center justify-between px-3 py-2.5 text-left"
+                className="flex w-full items-center gap-3 p-3 text-left"
               >
-                <span className="flex items-center gap-2 text-sm text-white">
-                  <ShoppingBag size={16} className="text-brand-amber" />
-                  Shop products{pins.length ? ` (${pins.length})` : ''}
-                  <span className="text-xs text-fg-faint">optional</span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-amber/15 text-brand-amber">
+                  <ShoppingBag size={17} />
                 </span>
-                <ChevronDown size={16} className={`text-fg-muted transition-transform ${showProducts ? 'rotate-180' : ''}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-white">Shop products{pins.length ? ` (${pins.length})` : ''}</span>
+                  <span className="block text-xs text-fg-faint">Optional · link items shown in the video</span>
+                </span>
+                <ChevronDown size={18} className={`shrink-0 text-fg-muted transition-transform ${showProducts ? 'rotate-180' : ''}`} />
               </button>
               {showProducts && (
                 <div className="border-t border-line p-3">
@@ -453,30 +545,42 @@ export default function UploadModal({ onClose }: Props) {
             </div>
           )}
 
-          <div className="space-y-1">
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Title"
-              maxLength={200}
-              className="w-full rounded-card bg-white/10 px-3 py-2.5 text-sm text-white outline-none ring-1 ring-transparent placeholder:text-fg-faint focus:ring-brand-orange/60"
-            />
-            <p className="text-right text-[11px] text-fg-faint">{title.length}/200</p>
-          </div>
-          <div className="space-y-1">
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Description (mention what you're selling or showing) — add #hashtags so people can find it"
-              rows={3}
-              maxLength={1000}
-              className="w-full resize-none rounded-card bg-white/10 px-3 py-2.5 text-sm text-white outline-none ring-1 ring-transparent placeholder:text-fg-faint focus:ring-brand-orange/60"
-            />
-            <p className="text-right text-[11px] text-fg-faint">{description.length}/1000</p>
-          </div>
+          {file && (
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="upload-title" className="mb-1.5 flex items-center justify-between text-xs font-semibold text-fg-muted">
+                  Title
+                  <span className="font-normal text-fg-faint">{title.length}/200</span>
+                </label>
+                <input
+                  id="upload-title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Give your video a title"
+                  maxLength={200}
+                  className={field}
+                />
+              </div>
+              <div>
+                <label htmlFor="upload-description" className="mb-1.5 flex items-center justify-between text-xs font-semibold text-fg-muted">
+                  Description
+                  <span className="font-normal text-fg-faint">{description.length}/1000</span>
+                </label>
+                <textarea
+                  id="upload-description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Mention what you're selling or showing — add #hashtags so people can find it"
+                  rows={3}
+                  maxLength={1000}
+                  className={`${field} resize-none`}
+                />
+              </div>
+            </div>
+          )}
 
           {error && (
-            <p role="alert" className="rounded-tile border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            <p role="alert" className="rounded-card border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300">
               {error}
             </p>
           )}
@@ -485,16 +589,21 @@ export default function UploadModal({ onClose }: Props) {
         {/* Sticky footer: the primary action is always reachable, even when
             the trimmer and audio panel make the dialog scroll. */}
         <div className="sticky bottom-0 border-t border-line bg-sheet/95 px-4 py-3 backdrop-blur">
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!file || checking || !trimValid}
-            className="flex w-full items-center justify-center gap-2 rounded-card bg-gradient-to-r from-brand-orange to-brand-amber py-3 text-sm font-semibold text-white shadow-lg shadow-brand-orange/20 transition-opacity disabled:bg-none disabled:bg-white/10 disabled:text-fg-faint disabled:shadow-none"
-          >
-            <UploadCloud size={18} />
-            {needsTrim || editedByTools || shortWindow ? `Post ${Math.round((clipLength ?? 0) * 10) / 10}s clip` : 'Post video'}
-          </button>
-          <p className="mt-1.5 text-center text-[11px] text-fg-faint">You can keep browsing while it uploads.</p>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={onClose} className="h-12 shrink-0 rounded-full px-5 text-sm font-bold text-fg-muted hover:bg-white/10 hover:text-white">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!file || checking || !trimValid}
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-orange to-brand-amber text-sm font-bold text-white shadow-lg shadow-brand-orange/25 transition hover:brightness-110 disabled:bg-none disabled:bg-white/10 disabled:text-fg-faint disabled:shadow-none"
+            >
+              <UploadCloud size={18} />
+              {needsTrim || editedByTools || shortWindow ? `Post ${Math.round((clipLength ?? 0) * 10) / 10}s clip` : 'Post video'}
+            </button>
+          </div>
+          <p className="mt-2 text-center text-[11px] text-fg-faint">You can keep browsing while it uploads.</p>
         </div>
       </div>
       {editorOpen && previewUrl && clipWindow && sourceLength !== null && (

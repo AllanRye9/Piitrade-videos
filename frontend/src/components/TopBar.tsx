@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import Avatar from './Avatar';
 import { ensureProfileLoaded, getProfileState, subscribeProfile } from '../features/account/profileStore';
-import { piitradeUrl } from '../lib/config';
+import { PIITRADE_PATHS, piitradeUrl } from '../lib/config';
 
 export type FeedMode = 'latest' | 'trending';
 
@@ -238,17 +238,17 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
 
                   <div className="my-1.5 border-t border-line" />
                   <p className="px-4 pt-1 pb-1 text-xs font-semibold text-fg-faint">On piitrade.com</p>
-                  <a role="menuitem" href={piitradeUrl('/listings')} target="_blank" rel="noopener noreferrer" className={menuItem}>
+                  <a role="menuitem" href={piitradeUrl(PIITRADE_PATHS.browse)} target="_blank" rel="noopener noreferrer" className={menuItem}>
                     <Store size={18} className="text-brand-orange" />
                     <span className="flex-1">Browse listings</span>
                     <ExternalLink size={14} className="text-fg-faint" />
                   </a>
-                  <a role="menuitem" href={piitradeUrl('/listings/create')} target="_blank" rel="noopener noreferrer" className={menuItem}>
+                  <a role="menuitem" href={piitradeUrl(PIITRADE_PATHS.sell)} target="_blank" rel="noopener noreferrer" className={menuItem}>
                     <PlusCircle size={18} className="text-brand-orange" />
                     <span className="flex-1">Sell something</span>
                     <ExternalLink size={14} className="text-fg-faint" />
                   </a>
-                  <a role="menuitem" href={piitradeUrl('/safety')} target="_blank" rel="noopener noreferrer" className={menuItem}>
+                  <a role="menuitem" href={piitradeUrl(PIITRADE_PATHS.safety)} target="_blank" rel="noopener noreferrer" className={menuItem}>
                     <ShieldCheck size={18} className="text-brand-orange" />
                     <span className="flex-1">Safety tips</span>
                     <ExternalLink size={14} className="text-fg-faint" />
