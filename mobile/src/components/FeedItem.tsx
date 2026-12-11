@@ -174,7 +174,7 @@ function FeedItem({ video, height, active, preload, paused, muted, onPatch, onRe
   return (
     <View style={[styles.item, { height }]}>
       {video.poster ? (
-        <Image source={{ uri: mediaUrl(video.poster) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={0} recyclingKey={video.id} />
+        <Image source={{ uri: mediaUrl(video.poster) }} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="memory-disk" transition={0} recyclingKey={video.id} />
       ) : null}
 
       {mountPlayer && (

@@ -16,6 +16,16 @@ export interface PageVideo {
   likes: number;
 }
 
+export interface SitemapVideo {
+  id: string;
+  title: string;
+  description: string;
+  videoUrl: string;
+  thumbnailUrl: string | null;
+  duration: number | null;
+  createdAt: Date;
+}
+
 export interface PageProduct {
   id: string;
   title: string;
@@ -40,6 +50,19 @@ export function safeJson(value: unknown): string {
 
 export const embedUrl = (c: PageCtx, id: string) => `${c.origin}/embed/${encodeURIComponent(id)}`;
 export const permalinkUrl = (c: PageCtx, id: string) => `${c.origin}/v/${encodeURIComponent(id)}`;
+
+/** A video sitemap plus the crawlable, non-account routes of the public app. */
+export function sitemapXml(videos: SitemapVideo[], c: PageCtx): string {
+  const paths = ['/', '/discover', '/partners', '/legal/terms', '/legal/privacy', '/legal/dmca'];
+  const pages = paths.map((p) => `<url><loc>${esc(`${c.origin}${p}`)}</loc></url>`);
+  const videoPages = videos.map((v) => {
+    const videoMetadata = v.thumbnailUrl
+      ? `<video:video><video:thumbnail_loc>${esc(v.thumbnailUrl)}</video:thumbnail_loc><video:title>${esc((v.title || 'Piitrade video').slice(0, 100))}</video:title><video:description>${esc((v.description || v.title || 'Short video on Piitrade Videos').slice(0, 2048))}</video:description><video:content_loc>${esc(v.videoUrl)}</video:content_loc><video:player_loc>${esc(embedUrl(c, v.id))}</video:player_loc>${v.duration && v.duration > 0 ? `<video:duration>${Math.round(v.duration)}</video:duration>` : ''}<video:publication_date>${esc(v.createdAt.toISOString())}</video:publication_date></video:video>`
+      : '';
+    return `<url><loc>${esc(permalinkUrl(c, v.id))}</loc>${videoMetadata}</url>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">${[...pages, ...videoPages].join('')}</urlset>`;
+}
 
 /** Extracts the video id from a /v/:id or /embed/:id URL on this deployment (used by oEmbed). */
 export function videoIdFromUrl(raw: string, c: PageCtx): string | null {

@@ -68,7 +68,7 @@ const VideoPlayerView = forwardRef<PlayerHandle, Props>(function VideoPlayerView
     };
   }, [player]);
 
-  return <VideoView player={player} style={style} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />;
+  return <VideoView player={player} style={style} contentFit="contain" nativeControls={false} allowsPictureInPicture={false} />;
 });
 
 export default VideoPlayerView;

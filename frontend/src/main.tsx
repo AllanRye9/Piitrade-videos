@@ -1,7 +1,78 @@
 import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import './styles/index.css';
+
+const SITE_TITLE = 'Piitrade Videos — Discover Products Through Video';
+const SITE_DESCRIPTION = 'Discover short videos from the Piitrade marketplace, see products in action, and find listings on piitrade.com.';
+
+function RouteSeo() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const path = pathname.replace(/\/+$/, '') || '/';
+    const decodedSegment = (index: number) => {
+      const segment = path.split('/')[index] ?? '';
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return segment;
+      }
+    };
+    const route = path.match(/^\/(u|tag)\/([^/]+)$/);
+    const page = path === '/' ? [SITE_TITLE, SITE_DESCRIPTION] :
+      path === '/discover' ? ['Discover Videos | Piitrade Videos', 'Explore videos from Piitrade creators and discover products featured in real clips.'] :
+      path === '/partners' ? ['Partner with Piitrade Videos', 'Connect your shop with Piitrade Videos and help viewers discover your products.'] :
+      path === '/legal/terms' ? ['Terms of Service | Piitrade Videos', 'Read the terms for using Piitrade Videos.'] :
+      path === '/legal/privacy' ? ['Privacy Policy | Piitrade Videos', 'Learn how Piitrade Videos handles account, video, and activity data.'] :
+      path === '/legal/dmca' ? ['Copyright | Piitrade Videos', 'Learn how to report copyright concerns about content on Piitrade Videos.'] :
+      path === '/profile' || path === '/reset-password' || path.startsWith('/const/admin') || path.startsWith('/admin') ? null :
+      route?.[1] === 'u' ? [`Videos by @${decodedSegment(2)} | Piitrade Videos`, `Watch videos shared by @${decodedSegment(2)} on Piitrade Videos.`] :
+      route?.[1] === 'tag' ? [`Videos tagged #${decodedSegment(2)} | Piitrade Videos`, `Discover Piitrade Videos tagged ${decodedSegment(2)}.`] :
+      path.startsWith('/v/') ? ['Watch a video | Piitrade Videos', SITE_DESCRIPTION] :
+      [SITE_TITLE, SITE_DESCRIPTION];
+
+    document.title = page?.[0] ?? 'Piitrade Videos';
+    const ensureMeta = (attribute: 'name' | 'property', key: string, value: string) => {
+      let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attribute, key);
+        document.head.appendChild(tag);
+      }
+      tag.content = value;
+    };
+
+    if (!page) {
+      ensureMeta('name', 'robots', 'noindex,nofollow');
+      document.head.querySelector('link[rel="canonical"]')?.remove();
+      return;
+    }
+
+    const description = page[1];
+    const canonical = `https://videos.piitrade.com${path === '/' ? '/' : path}`;
+    ensureMeta('name', 'description', description);
+    ensureMeta('name', 'robots', 'index,follow,max-image-preview:large');
+    ensureMeta('property', 'og:type', 'website');
+    ensureMeta('property', 'og:site_name', 'Piitrade Videos');
+    ensureMeta('property', 'og:title', page[0]);
+    ensureMeta('property', 'og:description', description);
+    ensureMeta('property', 'og:url', canonical);
+    ensureMeta('name', 'twitter:card', 'summary');
+    ensureMeta('name', 'twitter:title', page[0]);
+    ensureMeta('name', 'twitter:description', description);
+    let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'canonical';
+      document.head.appendChild(link);
+    }
+    link.href = canonical;
+  }, [pathname]);
+
+  return null;
+}
 
 const App = lazy(() => import('./App'));
 const ProfilePage = lazy(() => import('./features/account/ProfilePage'));
@@ -33,6 +104,7 @@ if ('serviceWorker' in navigator) {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
+      <RouteSeo />
       <Suspense fallback={<div className="min-h-dvh bg-canvas" role="status" aria-label="Loading page" />}>
         <Routes>
           {/* Admin dashboard. Owns its own auth provider, so the consumer app

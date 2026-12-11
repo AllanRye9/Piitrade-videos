@@ -4,7 +4,7 @@ import { prisma } from '../db';
 import { HttpError } from '../lib/core/httpError';
 import { normalizeProductUrl } from '../lib/shops/attribution';
 import { resolveFrameAncestors, ShopEmbedRule } from '../lib/shops/embedOrigins';
-import { embedPageHtml, oembedJson, permalinkPageHtml, videoIdFromUrl, widgetScript, PageCtx, PageProduct, PageVideo } from '../lib/shops/embedPages';
+import { embedPageHtml, oembedJson, permalinkPageHtml, sitemapXml, videoIdFromUrl, widgetScript, PageCtx, PageProduct, PageVideo } from '../lib/shops/embedPages';
 import { resolveAssetUrl } from './videos';
 import { redirectLimiter } from '../middleware/rateLimit';
 
@@ -73,6 +73,34 @@ function pageHeaders(res: Response, opts: { framable: boolean; embedRules?: Shop
 }
 
 const notFound = (res: Response) => res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><title>Not found</title><body style="font:16px system-ui;background:#000;color:#fff;display:grid;place-items:center;height:100vh;margin:0">Video not found</body>');
+
+router.get('/robots.txt', (req: Request, res: Response) => {
+  const { origin } = ctxFor(req);
+  res
+    .type('text/plain')
+    .set('Cache-Control', 'public, max-age=3600')
+    .send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /const/admin/\nDisallow: /api/\nDisallow: /embed/\nSitemap: ${origin}/sitemap.xml\n`);
+});
+
+router.get('/sitemap.xml', async (req: Request, res: Response) => {
+  const ctx = ctxFor(req);
+  const videos = await prisma.video.findMany({
+    where: { hidden: false },
+    select: { id: true, title: true, description: true, filename: true, posterFilename: true, duration: true, createdAt: true },
+    orderBy: { createdAt: 'desc' },
+    take: 49_994,
+  });
+  const sitemapVideos = videos.map((v) => ({
+    id: v.id,
+    title: v.title,
+    description: v.description,
+    videoUrl: absolute(resolveAssetUrl(v.filename, 'videos'), ctx.origin),
+    thumbnailUrl: v.posterFilename ? absolute(resolveAssetUrl(v.posterFilename, 'posters'), ctx.origin) : null,
+    duration: v.duration,
+    createdAt: v.createdAt,
+  }));
+  res.set('Cache-Control', 'public, max-age=300').type('application/xml').send(sitemapXml(sitemapVideos, ctx));
+});
 
 router.get('/embed/:id', redirectLimiter, async (req: Request, res: Response) => {
   const ctx = ctxFor(req);

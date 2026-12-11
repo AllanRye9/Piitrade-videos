@@ -11,6 +11,7 @@
  * Every API call and every video/poster/product-image URL resolves against it.
  */
 import { resolveApiBase } from './apiBase';
+import { resolvePiitradeSiteUrl } from './lib/config';
 
 export { PRODUCTION_API_BASE } from './apiBase';
 export const API_BASE = resolveApiBase(import.meta.env.VITE_API_BASE_URL, typeof location === 'undefined' ? undefined : location.hostname);
@@ -29,7 +30,7 @@ export function mediaUrl(path: string | null | undefined): string | undefined {
  * a page on this site. Override with VITE_PIITRADE_SITE_URL (no
  * trailing slash) for staging.
  */
-export const PIITRADE_SITE_URL = (import.meta.env.VITE_PIITRADE_SITE_URL || 'https://piitrade.com').replace(/\/$/, '');
+export const PIITRADE_SITE_URL = resolvePiitradeSiteUrl(import.meta.env.VITE_PIITRADE_SITE_URL);
 
 /** A page on piitrade.com, tagged so the marketplace can attribute the visit to the videos app. */
 export function piitradeUrl(path: string): string {

@@ -177,6 +177,25 @@ test('HTML pages escape user-controlled text; JSON-LD can’t break out of the s
   assert.ok(html.includes('"@type":"VideoObject"'));
   assert.ok(E.embedPageHtml(video, [], ctx).includes('<video'));
 });
+test('video sitemap includes crawlable pages and escaped video metadata', () => {
+  const xml = E.sitemapXml(
+    [{
+      id: 'abc',
+      title: 'Sofa & chair',
+      description: 'A <strong>comfortable</strong> sofa',
+      videoUrl: 'https://v.example.com/uploads/videos/a.mp4',
+      thumbnailUrl: 'https://v.example.com/uploads/posters/a.jpg',
+      duration: 12,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    }],
+    ctx
+  );
+  assert.ok(xml.includes('<loc>https://v.example.com/discover</loc>'));
+  assert.ok(xml.includes('<loc>https://v.example.com/v/abc</loc>'));
+  assert.ok(xml.includes('<video:title>Sofa &amp; chair</video:title>'));
+  assert.ok(xml.includes('&lt;strong&gt;comfortable&lt;/strong&gt;'));
+  assert.ok(xml.includes('<video:duration>12</video:duration>'));
+});
 test('product chips link through the attribution redirect, never the raw shop URL', () => {
   const html = E.embedPageHtml(video, [{ id: 'p1', title: 'Sofa', host: 'shop.com', startMs: 1000, endMs: 4000 }], ctx);
   assert.ok(html.includes('https://v.example.com/go/abc/p1'));

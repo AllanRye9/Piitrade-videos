@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import type { Video } from '../../lib/types';
 import VideoCard from './VideoCard';
+import DesktopCommentsPanel from './DesktopCommentsPanel';
 
 interface Props {
   videos: Video[];
@@ -20,12 +21,33 @@ const NEAR_END_THRESHOLD = 3;
 export default function VideoFeed({ videos, onNearEnd }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [comments, setComments] = useState<{ video: Video; onCountChange: (count: number) => void } | null>(null);
+  const openDesktopComments = useCallback((video: Video, onCountChange: (count: number) => void) => setComments({ video, onCountChange }), []);
+  const closeDesktopComments = useCallback(() => setComments(null), []);
 
   useEffect(() => {
     if (onNearEnd && videos.length > 0 && activeIndex >= videos.length - NEAR_END_THRESHOLD) {
       onNearEnd();
     }
   }, [activeIndex, videos.length, onNearEnd]);
+
+  useEffect(() => {
+    if (comments && videos[activeIndex]?.id !== comments.video.id) setComments(null);
+  }, [activeIndex, comments, videos]);
+
+  useEffect(() => {
+    if (!comments || typeof window.matchMedia !== 'function') return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const onBreakpointChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setComments(null);
+    };
+    if (typeof desktop.addEventListener === 'function') {
+      desktop.addEventListener('change', onBreakpointChange);
+      return () => desktop.removeEventListener('change', onBreakpointChange);
+    }
+    desktop.addListener(onBreakpointChange);
+    return () => desktop.removeListener(onBreakpointChange);
+  }, [comments]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -88,24 +110,27 @@ export default function VideoFeed({ videos, onNearEnd }: Props) {
     'flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-fg hover:bg-white/20 disabled:opacity-30 disabled:pointer-events-none';
 
   return (
-    <div className="relative h-full w-full">
-      <div ref={containerRef} className="h-full w-full overflow-y-scroll snap-y-mandatory no-scrollbar">
+    <div className="relative flex h-full w-full min-w-0">
+      <div ref={containerRef} className="h-full min-w-0 flex-1 overflow-y-scroll snap-y-mandatory no-scrollbar">
         {videos.map((video, i) => (
           <div key={video.id} data-index={i} className="h-full w-full snap-start flex justify-center lg:py-3">
             <div className="relative h-full w-full max-w-[440px] lg:max-w-[460px]">
-              <VideoCard video={video} active={i === activeIndex} railOutside />
+              <VideoCard video={video} active={i === activeIndex} railOutside commentsPaneOpen={!!comments} onOpenDesktopComments={openDesktopComments} />
             </div>
           </div>
         ))}
       </div>
-      <div className="hidden lg:flex absolute right-5 top-1/2 -translate-y-1/2 flex-col gap-3">
-        <button type="button" onClick={() => goTo(activeIndex - 1)} disabled={activeIndex <= 0} aria-label="Previous video" className={arrow}>
-          <ChevronUp size={22} />
-        </button>
-        <button type="button" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= videos.length - 1} aria-label="Next video" className={arrow}>
-          <ChevronDown size={22} />
-        </button>
-      </div>
+      {comments && <DesktopCommentsPanel video={comments.video} onClose={closeDesktopComments} onCountChange={comments.onCountChange} />}
+      {!comments && (
+        <div className="hidden lg:flex absolute right-5 top-1/2 -translate-y-1/2 flex-col gap-3">
+          <button type="button" onClick={() => goTo(activeIndex - 1)} disabled={activeIndex <= 0} aria-label="Previous video" className={arrow}>
+            <ChevronUp size={22} />
+          </button>
+          <button type="button" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= videos.length - 1} aria-label="Next video" className={arrow}>
+            <ChevronDown size={22} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -17,6 +17,20 @@
             }
         },
         {
+            "source": "/robots.txt",
+            "destination": {
+                "type": "service",
+                "service": "backend"
+            }
+        },
+        {
+            "source": "/sitemap.xml",
+            "destination": {
+                "type": "service",
+                "service": "backend"
+            }
+        },
+        {
             "source": "/(go|embed|v)/(.*)",
             "destination": {
                 "type": "service",

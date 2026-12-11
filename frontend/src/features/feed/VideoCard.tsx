@@ -23,6 +23,8 @@ import { compactCount } from '../../lib/format';
 interface Props {
   video: Video;
   active: boolean;
+  onOpenDesktopComments?: (video: Video, onCountChange: (count: number) => void) => void;
+  commentsPaneOpen?: boolean;
   /**
    * Desktop only: put the action rail beside the picture instead of on it, so nothing but the caption
    * overlaps the video. Only the feed passes this (it has the room); previews and permalinks keep the
@@ -64,7 +66,7 @@ function linkifyHashtags(text: string): React.ReactNode[] {
   return parts;
 }
 
-export default function VideoCard({ video, active, railOutside = false }: Props) {
+export default function VideoCard({ video, active, railOutside = false, onOpenDesktopComments, commentsPaneOpen = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(true);
   // Shared across every VideoCard (see soundPreference.ts) so unmuting
@@ -769,7 +771,7 @@ export default function VideoCard({ video, active, railOutside = false }: Props)
           when `railOutside` is set. */}
       <div
         className={`safe-right safe-bottom absolute flex flex-col items-center gap-3.5 ${
-          railOutside ? 'right-2 bottom-4 lg:right-auto lg:left-full lg:ml-4 lg:bottom-2' : 'right-2 bottom-4'
+          railOutside && !commentsPaneOpen ? 'right-2 bottom-4 lg:right-auto lg:left-full lg:ml-4 lg:bottom-2' : 'right-2 bottom-4'
         }`}
       >
         <div className="flex flex-col items-center">
@@ -788,6 +790,10 @@ export default function VideoCard({ video, active, railOutside = false }: Props)
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              if (onOpenDesktopComments && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches) {
+                onOpenDesktopComments(video, setCommentCount);
+                return;
+              }
               setShowComments(true);
             }}
             aria-label="View comments"

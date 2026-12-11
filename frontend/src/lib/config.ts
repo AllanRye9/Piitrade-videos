@@ -29,7 +29,12 @@ export function mediaUrl(path: string | null | undefined): string | undefined {
  * a page on this site. Override with VITE_PIITRADE_SITE_URL (no
  * trailing slash) for staging.
  */
-export const PIITRADE_SITE_URL = (import.meta.env.VITE_PIITRADE_SITE_URL || 'https://piitrade.com').replace(/\/$/, '');
+export function resolvePiitradeSiteUrl(configured?: string): string {
+  const siteUrl = configured?.trim().replace(/\/+$/, '') || 'https://piitrade.com';
+  return new URL(siteUrl).hostname.toLowerCase() === 'videos.piitrade.com' ? 'https://piitrade.com' : siteUrl;
+}
+
+export const PIITRADE_SITE_URL = resolvePiitradeSiteUrl(import.meta.env.VITE_PIITRADE_SITE_URL);
 
 /**
  * Where "Browse listings" and "Sell something" land on piitrade.com. Kept in one place so every menu, sidebar and
