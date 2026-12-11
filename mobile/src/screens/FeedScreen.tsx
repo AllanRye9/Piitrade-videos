@@ -13,9 +13,6 @@ import { colors, radius, space } from '../theme';
  * The home screen: the latest videos, one at a time, with search, notifications, upload and profile in the top bar.
  * Loading, failing and having nothing to show each have their own screen with a way forward; nothing here throws.
  */
-// Stable reference (VerticalFeed memoises its rows on it). Small offsets: the header and tab bar are outside the video.
-const FEED_INSET = { top: space.md, bottom: space.lg };
-
 export default function FeedScreen() {
   const app = useApp();
   const insets = useSafeAreaInsets();
@@ -72,7 +69,6 @@ export default function FeedScreen() {
         onEndReached={feed.loadMore}
         onRefresh={feed.refresh}
         refreshing={feed.refreshing}
-        inset={FEED_INSET}
       />
     );
   }
