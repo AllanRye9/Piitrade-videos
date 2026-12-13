@@ -122,3 +122,13 @@ export const partnerStatusLimiter = rateLimit({
   keyGenerator: (req) => (req.ip ? ipKeyGenerator(req.ip) : 'unknown'),
   message: { error: 'Too many requests — please try again shortly.' },
 });
+
+// Visitor tracking pings: anonymous by design (no session header), so keyed by IP. Generous — a normal visit sends a few.
+export const trackLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.ip ? ipKeyGenerator(req.ip) : 'unknown'),
+  message: { error: 'Too many requests.' },
+});

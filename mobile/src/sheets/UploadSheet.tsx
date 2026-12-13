@@ -6,9 +6,10 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import type { LocalFile } from '../api';
 import Sheet from '../components/Sheet';
 import { Button, ErrorText, Icon, SectionLabel, TextField } from '../components/ui';
-import { MAX_VIDEO_SECONDS } from '../config';
+import { MAX_UPLOAD_BYTES, MAX_VIDEO_SECONDS } from '../config';
+import { probeDuration } from '../lib/deviceCut';
 import EditTools from '../components/EditTools';
-import { buildEditsPayload, defaultEdit, fitTextsToLength, isUnedited, outputSeconds } from '../lib/editModel';
+import { buildEditsPayload, defaultEdit, fitTextsToLength, isUnedited, outputSeconds, rebaseEdit } from '../lib/editModel';
 import type { EditState } from '../lib/editModel';
 import { PickedVideo, pickVideo } from '../lib/pickers';
 import { useApp } from '../state/AppContext';
@@ -79,10 +80,13 @@ export default function UploadSheet({ draft }: { draft?: UploadDraft }) {
     try {
       const v = await pickVideo();
       if (!v) return;
-      setPicked(v);
-      setSourceDuration(v.duration);
+      // The gallery doesn't always report the length; read it from the video itself so a long one gets the trimmer.
+      const duration = v.duration ?? (await probeDuration(v.uri));
+      if (duration === null) throw new Error('This video cannot be read on your phone. Try a different one.');
+      setPicked({ ...v, duration });
+      setSourceDuration(duration);
       setTrimStart(0);
-      setTrimLength(Math.min(v.duration ?? MAX_VIDEO_SECONDS, MAX_VIDEO_SECONDS));
+      setTrimLength(Math.min(duration, MAX_VIDEO_SECONDS));
       setEdit(defaultEdit());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open that video');
@@ -115,18 +119,27 @@ export default function UploadSheet({ draft }: { draft?: UploadDraft }) {
       setError(`The edited video must be between 1 and ${MAX_VIDEO_SECONDS} seconds — open Edit and shorten it.`);
       return;
     }
+    // A long video (or one too big for the server) is cut out on the phone first, so only the finished clip is uploaded. After the
+    // cut the new file starts at 0, so the editor's cuts move back by where the section began.
+    const needsCut = needsTrim || (picked.bytes ?? 0) > MAX_UPLOAD_BYTES;
+    const cutWindow = clipWindow ?? { start: 0, end: sourceDuration ?? MAX_VIDEO_SECONDS };
+    const outWindow = needsCut ? { start: 0, end: cutWindow.end - cutWindow.start } : clipWindow;
+    const outEdit = needsCut ? rebaseEdit(edit, cutWindow.start) : edit;
     // Edits are sent as one JSON field and replace the plain trim; without edits the trim clipWindow is sent as before.
     // The phone doesn't know the frame size exactly (rotation), so a crop goes as a shape for the server to place.
-    const edits = clipWindow && editedByTools ? buildEditsPayload(clipWindow, { ...edit, texts: fitTextsToLength(edit.texts, editedLength ?? 0) }, null) : null;
+    const edits = outWindow && editedByTools ? buildEditsPayload(outWindow, { ...outEdit, texts: fitTextsToLength(outEdit.texts, editedLength ?? 0) }, null) : null;
     // Hand off and get out of the way; <UploadStatus /> shows the progress.
     startUpload({
       file: picked.file,
       title: title.trim() || 'Untitled',
       description: description.trim(),
       edits,
-      trim: edits ? null : needsTrim ? { start: trimStart, end: trimStart + trimLength } : null,
+      trim: edits || needsCut ? null : needsTrim ? { start: trimStart, end: trimStart + trimLength } : null,
       audio: audio ? { file: audio, audioVolume: audioVol, audioStart } : null,
       draft: { file: picked.file, uri: picked.uri, duration: sourceDuration, title, description },
+      cut: needsCut
+        ? { source: { file: picked.file, duration: sourceDuration, bytes: picked.bytes ?? null, width: picked.width ?? null, height: picked.height ?? null }, start: cutWindow.start, end: cutWindow.end }
+        : undefined,
     });
     closeSheet();
   }

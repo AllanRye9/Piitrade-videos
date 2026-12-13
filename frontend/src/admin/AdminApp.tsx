@@ -23,6 +23,8 @@ import PaymentsPage from './pages/PaymentsPage';
 import PointsPage from './pages/PointsPage';
 import ActivityPage from './pages/ActivityPage';
 import SettingsPage from './pages/SettingsPage';
+import AppReleasesPage from './pages/AppReleasesPage';
+import TrafficPage from './pages/TrafficPage';
 import SystemPage from './pages/SystemPage';
 import MyAccountPage from './pages/MyAccountPage';
 import { ADMIN_BASE } from './paths';
@@ -64,6 +66,8 @@ export default function AdminApp() {
             <Route path="payments" element={<RequirePermission permission="payments.view"><PaymentsPage /></RequirePermission>} />
             <Route path="points" element={<RequirePermission permission="points.view"><PointsPage /></RequirePermission>} />
             <Route path="payouts" element={<RequirePermission permission="payouts.view"><PayoutsPage /></RequirePermission>} />
+            <Route path="traffic" element={<RequirePermission permission="traffic.view"><TrafficPage /></RequirePermission>} />
+            <Route path="app" element={<RequirePermission permission="app.view"><AppReleasesPage /></RequirePermission>} />
             <Route path="settings" element={<RequirePermission permission="settings.view"><SettingsPage /></RequirePermission>} />
             <Route path="system" element={<RequirePermission primaryOnly><SystemPage /></RequirePermission>} />
             <Route path="admins" element={<RequirePermission primaryOnly><AdminsPage /></RequirePermission>} />

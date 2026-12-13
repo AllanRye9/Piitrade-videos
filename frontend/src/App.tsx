@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react
 import { api, isSignedIn, requestSignIn } from './lib/api';
 import GuestNudge from './features/feed/GuestNudge';
 import SiteBanners from './components/SiteBanners';
+import AppDownloadPopup from './components/AppDownloadPopup';
 import type { Video } from './lib/types';
 import VideoFeed from './features/feed/VideoFeed';
 import TopBar, { FeedMode } from './components/TopBar';
@@ -143,6 +144,7 @@ export default function App() {
     // aspect ratio — it is always shown whole (see VideoCard), never zoomed to fill.
     <div className="h-dvh w-full bg-canvas text-fg flex flex-col overflow-hidden">
       <SiteBanners />
+      <AppDownloadPopup />
       <div className="flex flex-1 min-h-0">
         <SideNav onUploadClick={openUpload} onNotificationsClick={() => setShowNotifications(true)} unreadCount={unreadCount} />
         <div className="flex flex-1 min-w-0 flex-col">

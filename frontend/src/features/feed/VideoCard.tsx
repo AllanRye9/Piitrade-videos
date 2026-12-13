@@ -23,6 +23,8 @@ import { compactCount } from '../../lib/format';
 interface Props {
   video: Video;
   active: boolean;
+  /** False for cards far from the one being watched: they keep their poster but download no video until the viewer scrolls close. */
+  near?: boolean;
   onOpenDesktopComments?: (video: Video, onCountChange: (count: number) => void) => void;
   commentsPaneOpen?: boolean;
   /**
@@ -66,7 +68,7 @@ function linkifyHashtags(text: string): React.ReactNode[] {
   return parts;
 }
 
-export default function VideoCard({ video, active, railOutside = false, onOpenDesktopComments, commentsPaneOpen = false }: Props) {
+export default function VideoCard({ video, active, near = true, railOutside = false, onOpenDesktopComments, commentsPaneOpen = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(true);
   // Shared across every VideoCard (see soundPreference.ts) so unmuting
@@ -605,10 +607,11 @@ export default function VideoCard({ video, active, railOutside = false, onOpenDe
           that, on desktop, it can sit outside the stage. */}
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-stage lg:rounded-card">
         {/* Dimmed blur of the poster fills any empty bars; the video itself is never scaled to cover. */}
-        {poster && <img src={poster} alt="" aria-hidden="true" className="media-backdrop" />}
+        {poster && <img src={poster} alt="" aria-hidden="true" className="media-backdrop" loading={near ? undefined : 'lazy'} decoding="async" />}
         <video
           ref={videoRef}
-          src={mediaUrl(video.url)}
+          src={near ? mediaUrl(video.url) : undefined}
+          preload={active ? 'auto' : 'metadata'}
           poster={poster}
           loop
           muted={muted}

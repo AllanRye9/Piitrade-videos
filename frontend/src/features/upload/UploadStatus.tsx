@@ -26,7 +26,7 @@ export default function UploadStatus({ onUploadAgain }: Props) {
 
   const busy = s.phase === 'uploading' || s.phase === 'processing';
   const label =
-    s.phase === 'uploading' ? `Uploading… ${s.progress}%` : s.phase === 'processing' ? 'Processing your video…' : s.phase === 'done' ? 'Posted!' : 'Upload failed';
+    s.phase === 'uploading' ? `Uploading… ${s.progress}%` : s.phase === 'processing' ? `Processing… ${s.progress}%` : s.phase === 'done' ? 'Posted!' : 'Upload failed';
 
   return (
     <div
@@ -45,7 +45,7 @@ export default function UploadStatus({ onUploadAgain }: Props) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-white">{label}</p>
           <p className="truncate text-xs text-fg-muted">
-            {s.phase === 'error' ? s.error : s.title || 'Untitled'}
+            {s.phase === 'error' ? s.error : s.phase === 'processing' && s.stage ? s.stage : s.title || 'Untitled'}
           </p>
         </div>
 
@@ -76,9 +76,9 @@ export default function UploadStatus({ onUploadAgain }: Props) {
         <div className="relative h-1.5 w-full overflow-hidden bg-white/10">
           <div
             className="h-full bg-gradient-to-r from-brand-orange to-brand-amber transition-[width] duration-300 ease-out"
-            style={{ width: `${s.phase === 'processing' ? 100 : s.progress}%` }}
+            style={{ width: `${s.progress}%` }}
           />
-          {s.phase === 'processing' && <div className="animate-status-shimmer absolute inset-y-0 left-0 w-1/3 bg-white/40" />}
+          {s.phase === 'processing' && s.progress < 3 && <div className="animate-status-shimmer absolute inset-y-0 left-0 w-1/3 bg-white/40" />}
         </div>
       )}
     </div>

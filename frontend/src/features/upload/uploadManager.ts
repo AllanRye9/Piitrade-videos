@@ -3,6 +3,7 @@ import { api, ApiError } from '../../lib/api';
 import type { AudioUpload, TrimRange } from '../../lib/api';
 import type { ProductPin, Video } from '../../lib/types';
 import { MAX_VIDEO_SECONDS } from '../../lib/config';
+import { trackAction } from '../../lib/visitTracking';
 
 /**
  * Runs an upload *outside* the upload dialog. The dialog hands over its
@@ -28,12 +29,14 @@ export interface UploadState {
   progress: number;
   title: string;
   error: string | null;
+  /** What the server is doing right now ("Optimising your video"…), shown under the title. */
+  stage: string;
   /** The server measured a longer clip than the browser could — the person must pick a section. */
   tooLong: boolean;
   video: Video | null;
 }
 
-const IDLE: UploadState = { phase: 'idle', progress: 0, title: '', error: null, tooLong: false, video: null };
+const IDLE: UploadState = { phase: 'idle', progress: 0, title: '', error: null, stage: '', tooLong: false, video: null };
 
 let state: UploadState = IDLE;
 let lastParams: UploadParams | null = null;
@@ -54,6 +57,7 @@ export function startUpload(params: UploadParams): void {
   if (state.phase === 'uploading' || state.phase === 'processing') return;
   lastParams = params;
   set({ ...IDLE, phase: 'uploading', title: params.title });
+  trackAction('upload_start');
   run(params);
 }
 
@@ -63,13 +67,14 @@ async function run(params: UploadParams) {
       params.file,
       params.title,
       params.description,
-      (pct) => set({ progress: pct, phase: pct >= 100 ? 'processing' : 'uploading' }),
+      (pct, info) => set({ progress: pct, phase: info?.phase ?? (pct >= 100 ? 'processing' : 'uploading'), stage: info?.stage ?? '' }),
       params.trim,
       params.audio,
       params.products,
       params.edits
     );
     set({ phase: 'done', progress: 100, video: res.video });
+    trackAction('upload_done', { videoId: res.video.id });
     lastParams = null;
     onUploaded?.(res.video);
   } catch (err) {

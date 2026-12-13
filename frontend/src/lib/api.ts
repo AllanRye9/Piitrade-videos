@@ -7,6 +7,9 @@ import type {
   PartnerApplicationForm, PartnerApplicationStatus, PartnerApiCheck, SiteConfig
 } from './types';
 import { API_BASE } from './config';
+import { ChunkError, forgetUpload, uploadInChunks } from './chunkUpload';
+import { trackAction } from './visitTracking';
+import type { ChunkIO } from './chunkUpload';
 import {
   normalizeAccounts,
   normalizeComments,
@@ -164,6 +167,7 @@ export class ApiError extends Error {
 export const SIGN_IN_REQUIRED_EVENT = 'piitrade:sign-in-required';
 
 export function requestSignIn() {
+  trackAction('signin_open');
   window.dispatchEvent(new Event(SIGN_IN_REQUIRED_EVENT));
 }
 
@@ -243,14 +247,149 @@ const siteList = shape({ sites: normalizeSites });
 const pinList = shape({ products: normalizePins });
 const suggestionList = shape({ suggestions: normalizeSuggestions });
 
+/** The home page's first request, started by index.html before the app loaded (see there). Usable once, for the same session. */
+function takeEarlyFeed(): Promise<unknown> | null {
+  const w = window as unknown as { __piiFeed?: { sid: string; p: Promise<unknown> } };
+  const early = w.__piiFeed;
+  w.__piiFeed = undefined;
+  if (!early) return null;
+  return early.sid === '' || early.sid === getSessionId() ? early.p : null;
+}
+
+/** Extra detail about where an upload is, beside its percentage. */
+export interface UploadProgressInfo {
+  phase: 'uploading' | 'processing';
+  stage?: string;
+}
+
+/** Runs a request again a few times when the network (not the server's answer) is what failed. */
+async function withRetries<T>(fn: () => Promise<T>, delays: number[] = [1000, 3000, 8000, 15000]): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const networkFailure = !(err instanceof ApiError) && err instanceof TypeError;
+      const serverBusy = err instanceof ApiError && (err.status === 502 || err.status === 503 || err.status === 504) && err.code !== 'MAINTENANCE';
+      if (!(networkFailure || serverBusy) || attempt >= delays.length) throw err;
+      await new Promise((r) => setTimeout(r, delays[attempt]));
+    }
+  }
+}
+
+/** Sends one piece with real progress, and notices when a piece stops moving so it can be sent again. */
+function putPiece(uploadId: string, index: number, piece: Blob, onBytes: (sent: number) => void): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', `${API_BASE}/api/videos/uploads/${uploadId}/chunks/${index}`);
+    xhr.setRequestHeader('X-Session-Id', getSessionId());
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    let stall: ReturnType<typeof setTimeout> | null = null;
+    const arm = () => {
+      if (stall) clearTimeout(stall);
+      stall = setTimeout(() => xhr.abort(), 45_000);
+    };
+    const disarm = () => {
+      if (stall) clearTimeout(stall);
+      stall = null;
+    };
+    arm();
+    xhr.upload.onprogress = (e) => {
+      arm();
+      if (e.lengthComputable) onBytes(e.loaded);
+    };
+    xhr.onload = () => {
+      disarm();
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+        return;
+      }
+      let body: any = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* not JSON */
+      }
+      if (xhr.status === 401 && body?.code === 'SIGN_IN_REQUIRED') requestSignIn();
+      const retryable = xhr.status === 408 || xhr.status === 429 || xhr.status >= 500 || body?.code === 'CHUNK_INTERRUPTED';
+      reject(new ChunkError(body?.error || `Upload failed (${xhr.status})`, retryable, body?.code));
+    };
+    xhr.onerror = () => {
+      disarm();
+      reject(new ChunkError('Network error — retrying', true));
+    };
+    xhr.onabort = () => {
+      disarm();
+      reject(new ChunkError('The connection stalled — retrying', true));
+    };
+    xhr.send(piece);
+  });
+}
+
+const chunkIO: ChunkIO = {
+  start: (fileName, size, kind) =>
+    withRetries(() => request<{ uploadId: string; chunkSize: number; totalChunks: number }>('/api/videos/uploads', json('POST', { fileName, size, kind }))).catch((err) => {
+      if (err instanceof ApiError) throw new ApiError(err.message, { code: err.code, status: err.status, body: err.body });
+      throw err;
+    }),
+  status: async (uploadId) => {
+    try {
+      return await request<{ received: number[]; chunkSize: number; totalChunks: number; size: number }>(`/api/videos/uploads/${uploadId}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'UPLOAD_NOT_FOUND') throw new ChunkError(err.message, false, 'UPLOAD_NOT_FOUND');
+      if (err instanceof ApiError) throw new ChunkError(err.message, false, err.code);
+      throw new ChunkError('Network error', true);
+    }
+  },
+  put: putPiece,
+};
+
+/** Polls the server's processing job until it finishes, fails, or stops making progress. */
+async function pollVideoJob(jobId: string, onUpdate: (pct: number, stage: string) => void): Promise<{ video: Video }> {
+  let lastChange = Date.now();
+  let lastKey = '';
+  let failures = 0;
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 1200));
+    let job: any;
+    try {
+      job = await request<any>(`/api/videos/jobs/${jobId}`);
+      failures = 0;
+    } catch (err) {
+      if (err instanceof ApiError) throw err; // the server answered with a failure (e.g. JOB_NOT_FOUND after a restart)
+      if (++failures > 25) throw new ApiError('Lost contact with the server while your video was processing. Check your connection and retry.');
+      continue;
+    }
+    if (job.status === 'done' && job.video) return { video: job.video as Video };
+    if (job.status === 'error') {
+      const e = job.error || {};
+      throw new ApiError(e.message || 'Could not process this video', { code: e.code, duration: e.duration, maxSeconds: e.maxSeconds, status: e.httpStatus });
+    }
+    const stage = job.status === 'queued' ? (job.queuePosition > 1 ? `Waiting — ${job.queuePosition - 1} ahead of you` : 'Waiting to start') : String(job.stage || 'Processing');
+    onUpdate(Number(job.progress) || 0, stage);
+    const key = `${job.status}|${job.stage}|${job.progress}`;
+    if (key !== lastKey) {
+      lastKey = key;
+      lastChange = Date.now();
+    } else if (Date.now() - lastChange > 12 * 60 * 1000) {
+      throw new ApiError('Processing is taking much longer than expected. Please try again, or use a shorter or smaller clip.');
+    }
+  }
+}
+
 export const api = {
   // Responses are normalised (lib/normalize): lists are always arrays of complete rows, so a partial or malformed row
   // from the server can never crash the feed, Trending, New videos, search, a hashtag page or a profile.
-  listVideos: (cursor?: string | null) => request<unknown>(withCursor('/api/videos', cursor)).then(videoPage),
+  listVideos: (cursor?: string | null) => {
+    // The first page was already requested by a tiny script in index.html while the app code loaded: use that answer
+    // once (only for the same person), and fall back to a normal request if it failed or is not there.
+    const early = !cursor ? takeEarlyFeed() : null;
+    const normal = () => request<unknown>(withCursor('/api/videos', cursor)).then(videoPage);
+    return early ? early.then(videoPage).catch(normal) : normal();
+  },
 
   getTrendingVideos: () => request<unknown>('/api/videos/trending').then(videoList),
 
-  searchVideos: (q: string) => request<unknown>(`/api/videos/search?q=${encodeURIComponent(q)}`).then(videoList),
+  searchVideos: (q: string) => request<unknown>(`/api/videos/search?q=${encodeURIComponent(q)}`).then((r) => (trackAction('search'), videoList(r))),
 
   getHashtagVideos: (tag: string, cursor?: string | null) =>
     request<unknown>(withCursor(`/api/videos/hashtag/${encodeURIComponent(tag)}`, cursor)).then((r) => {
@@ -263,7 +402,7 @@ export const api = {
   reportVideo: (id: string, reason: 'spam' | 'inappropriate' | 'copyright' | 'other') =>
     request<{ reported: boolean }>(`/api/videos/${id}/report`, json('POST', { reason })),
 
-  shareVideo: (id: string) => request<{ shares: number }>(`/api/videos/${id}/share`, { method: 'POST' }),
+  shareVideo: (id: string) => request<{ shares: number }>(`/api/videos/${id}/share`, { method: 'POST' }).then((r) => (trackAction('share', { videoId: id }), r)),
 
   getVideo: (id: string) =>
     request<unknown>(`/api/videos/${id}`).then((r): { video: Video } => {
@@ -274,7 +413,7 @@ export const api = {
 
   /** Logs a product tap and returns the destination with attribution params (the session id stays in a header, never a URL). */
   clickThrough: (videoId: string, target: { productId?: string; url?: string }) =>
-    request<{ url: string }>('/api/attribution/click', json('POST', { videoId, ...target })),
+    request<{ url: string }>('/api/attribution/click', json('POST', { videoId, ...target })).then((r) => (trackAction('outbound', { videoId }), r)),
   /** Saves a pinned product to the viewer's list. Idempotent; works for guests (no sign-in prompt). */
   saveProduct: (videoId: string, productId: string) =>
     request<{ saved: boolean; id: string; count: number }>('/api/saved-items', json('POST', { videoId, productId })),
@@ -300,52 +439,60 @@ export const api = {
     request<{ products: unknown[] }>(`/api/videos/${videoId}/products`, json('PUT', { products })),
   suggestProducts: (videoId: string) => request<unknown>(`/api/videos/${videoId}/suggest-products`, { method: 'POST' }).then(suggestionList),
 
-  uploadVideo: (file: File, title: string, description: string, onProgress?: (pct: number) => void, trim?: TrimRange | null, audio?: AudioUpload | null, products?: ProductPin[], edits?: Record<string, unknown> | null) => {
-    return new Promise<{ video: Video }>((resolve, reject) => {
-      const form = new FormData();
-      form.append('video', file);
-      form.append('title', title);
-      form.append('description', description);
-      if (products && products.length) form.append('products', JSON.stringify(products));
-      // Editor settings (cuts, speed, crop, look, text…). The server re-validates and applies them; with edits present it ignores trimStart/trimEnd.
-      if (edits) form.append('edits', JSON.stringify(edits));
-      if (trim) {
-        // Fixed to millisecond precision so the server never sees a
-        // float like 12.300000000000001.
-        form.append('trimStart', trim.start.toFixed(3));
-        form.append('trimEnd', trim.end.toFixed(3));
-      }
-      if (audio) {
-        form.append('audioVolume', String(audio.audioVolume));
-        form.append('audioStart', audio.audioStart.toFixed(3));
-        form.append('audio', audio.file);
-      }
+  /**
+   * Uploads a video in three steps, none of which can hang: (1) the file travels as small, retried, resumable pieces;
+   * (2) one short request hands it to the server for processing; (3) progress is polled until the server says
+   * done or failed. `onProgress(pct, info)` gets the upload percentage first, then the processing percentage, with
+   * `info.phase` telling which one it is and `info.stage` a short description of what the server is doing.
+   */
+  uploadVideo: async (
+    file: File,
+    title: string,
+    description: string,
+    onProgress?: (pct: number, info?: UploadProgressInfo) => void,
+    trim?: TrimRange | null,
+    audio?: AudioUpload | null,
+    products?: ProductPin[],
+    edits?: Record<string, unknown> | null
+  ): Promise<{ video: Video }> => {
+    const totalBytes = file.size + (audio ? audio.file.size : 0);
+    let doneBytes = 0;
+    const emitUpload = (current: number) => {
+      const pct = totalBytes > 0 ? Math.min(99, Math.floor(((doneBytes + current) / totalBytes) * 100)) : 0;
+      onProgress?.(pct, { phase: 'uploading', stage: 'Uploading' });
+    };
+    emitUpload(0);
 
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${API_BASE}/api/videos`);
-      xhr.setRequestHeader('X-Session-Id', getSessionId());
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(JSON.parse(xhr.responseText));
-        } else {
-          try {
-            const body = JSON.parse(xhr.responseText);
-            if (xhr.status === 401 && body.code === 'SIGN_IN_REQUIRED') requestSignIn();
-            reject(new ApiError(body.error || 'Upload failed', { code: body.code, duration: body.duration, maxSeconds: body.maxSeconds, status: xhr.status }));
-          } catch {
-            reject(new ApiError('Upload failed'));
-          }
-        }
-      };
-      xhr.onerror = () => reject(new Error('Upload failed — network error'));
-      xhr.send(form);
-    });
+    const videoUploadId = await uploadInChunks(file, chunkIO, { kind: 'video', onBytes: (sent) => emitUpload(sent) });
+    doneBytes = file.size;
+    let audioUploadId: string | undefined;
+    if (audio) {
+      audioUploadId = await uploadInChunks(audio.file, chunkIO, { kind: 'audio', onBytes: (sent) => emitUpload(sent) });
+      doneBytes += audio.file.size;
+    }
+    onProgress?.(100, { phase: 'uploading', stage: 'Uploaded' });
+
+    const body: Record<string, unknown> = { videoUploadId, title, description };
+    if (audioUploadId && audio) {
+      body.audioUploadId = audioUploadId;
+      body.audioVolume = String(audio.audioVolume);
+      body.audioStart = audio.audioStart.toFixed(3);
+    }
+    if (products && products.length) body.products = products;
+    if (edits) body.edits = edits;
+    if (trim) {
+      body.trimStart = trim.start.toFixed(3);
+      body.trimEnd = trim.end.toFixed(3);
+    }
+
+    const accepted = await withRetries(() => request<{ jobId: string | null; status?: string; video?: Video }>('/api/videos/jobs', json('POST', body)));
+    forgetUpload(file, 'video');
+    if (audio) forgetUpload(audio.file, 'audio');
+    if (!accepted.jobId && accepted.video) return { video: accepted.video };
+    return pollVideoJob(accepted.jobId as string, (pct, stage) => onProgress?.(pct, { phase: 'processing', stage }));
   },
 
-  like: (id: string) => request<{ liked: boolean; likes: number }>(`/api/videos/${id}/like`, { method: 'POST' }),
+  like: (id: string) => request<{ liked: boolean; likes: number }>(`/api/videos/${id}/like`, { method: 'POST' }).then((r) => (r.liked && trackAction('like', { videoId: id }), r)),
   favorite: (id: string) => request<{ favorited: boolean }>(`/api/videos/${id}/favorite`, { method: 'POST' }),
   save: (id: string) => request<{ saved: boolean }>(`/api/videos/${id}/save`, { method: 'POST' }),
 
@@ -354,7 +501,7 @@ export const api = {
   likeComment: (id: string, commentId: string) =>
     request<{ liked: boolean; likes: number }>(`/api/videos/${id}/comments/${commentId}/like`, { method: 'POST' }),
   postComment: (id: string, text: string, author?: string, parentId?: string) =>
-    request<{ comment: Comment; comments: number }>(`/api/videos/${id}/comments`, json('POST', { text, author, parentId })),
+    request<{ comment: Comment; comments: number }>(`/api/videos/${id}/comments`, json('POST', { text, author, parentId })).then((r) => (trackAction('comment', { videoId: id }), r)),
 
   visualSearch: (imageBlob: Blob) => {
     const form = new FormData();
@@ -432,7 +579,7 @@ export const api = {
     }),
 
   followAccount: (handle: string) =>
-    request<{ following: boolean; followersCount: number }>(`/api/accounts/${encodeURIComponent(handle)}/follow`, { method: 'POST' }),
+    request<{ following: boolean; followersCount: number }>(`/api/accounts/${encodeURIComponent(handle)}/follow`, { method: 'POST' }).then((r) => (r.following && trackAction('follow'), r)),
 
   getNotifications: (cursor?: string | null) => request<unknown>(withCursor('/api/notifications', cursor)).then(normalizeNotifications),
 
@@ -446,7 +593,7 @@ export const api = {
     request<{ sessionId: string; email: string; handle: string | null; displayName: string | null; avatar: string | null; bio: string | null }>(
       '/api/account/signup',
       json('POST', { email, password })
-    ),
+    ).then((r) => (trackAction('signup'), r)),
 
   login: (emailOrHandle: string, password: string) =>
     request<{ sessionId: string; email: string; handle: string | null; displayName: string | null; avatar: string | null; bio: string | null }>(

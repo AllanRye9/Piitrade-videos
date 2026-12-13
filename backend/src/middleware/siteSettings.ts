@@ -5,11 +5,11 @@ import { getSettings } from '../lib/core/settings';
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 // Admins must always be able to sign in and turn maintenance off; partners' signed sale reports and analytics
 // pings must keep flowing (a missed conversion is lost money; an analytics ping is harmless).
-const ALWAYS = /^\/api\/(admin|auth|config|health|events|attribution\/conversion)(\/|$)/;
+const ALWAYS = /^\/api\/(admin|auth|config|health|events|track|attribution\/conversion)(\/|$)/;
 
 const FEATURE_ROUTES: Array<{ feature: 'signups' | 'uploads' | 'comments' | 'partnerApplications'; test: RegExp; message: string; code: string }> = [
   { feature: 'signups', test: /^\/api\/account\/signup$/, message: 'New sign-ups are paused right now. Please try again later.', code: 'SIGNUPS_CLOSED' },
-  { feature: 'uploads', test: /^\/api\/videos$/, message: 'Uploads are paused right now. Please try again later.', code: 'UPLOADS_CLOSED' },
+  { feature: 'uploads', test: /^\/api\/videos(\/uploads|\/jobs)?$/, message: 'Uploads are paused right now. Please try again later.', code: 'UPLOADS_CLOSED' },
   { feature: 'comments', test: /^\/api\/videos\/[^/]+\/comments$/, message: 'Comments are paused right now.', code: 'COMMENTS_CLOSED' },
   { feature: 'partnerApplications', test: /^\/api\/partners\/apply$/, message: 'Partner applications are closed right now.', code: 'PARTNER_APPLICATIONS_CLOSED' },
 ];

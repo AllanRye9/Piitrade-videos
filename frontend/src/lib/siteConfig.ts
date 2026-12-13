@@ -12,7 +12,9 @@ export const DEFAULT_CONFIG: SiteConfig = {
   maintenance: { enabled: false, message: '' },
   announcement: { enabled: false, text: '', link: '', level: 'info', version: '0' },
   features: { signups: true, uploads: true, comments: true, partnerApplications: true },
-  app: { minVersion: '', latestVersion: '', updateUrl: '', updateMessage: '' },
+  app: { minVersion: '', latestVersion: '', updateUrl: '', updateMessage: '', download: null },
+  appPopup: { enabled: false, firstAfterSeconds: 20, repeatEveryHours: 24, maxTimes: 5, quietDaysAfterDownload: 30, audience: 'android', title: '', message: '', buttonLabel: 'Download the app', version: '0' },
+  analytics: { enabled: true, retentionDays: 180, respectDoNotTrack: true },
 };
 
 const STORE_KEY = 'piitrade_site_config';

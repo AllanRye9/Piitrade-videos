@@ -28,7 +28,7 @@ export default function UploadStatus() {
   }, [visible, enter]);
 
   useEffect(() => {
-    Animated.timing(progress, { toValue: s.phase === 'processing' ? 100 : s.progress, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    Animated.timing(progress, { toValue: s.progress, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
   }, [s.progress, s.phase, progress]);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export default function UploadStatus() {
   if (!visible) return null;
 
   const busy = s.phase === 'uploading' || s.phase === 'processing';
-  const label = s.phase === 'uploading' ? `Uploading… ${s.progress}%` : s.phase === 'processing' ? 'Processing your video…' : s.phase === 'done' ? 'Posted!' : 'Upload failed';
+  const label = s.phase === 'uploading' && s.stage === 'cutting' ? 'Cutting your clip…' : s.phase === 'uploading' ? `Uploading… ${s.progress}%` : s.phase === 'processing' ? `Processing… ${s.progress}%` : s.phase === 'done' ? 'Posted!' : 'Upload failed';
   const barWidth = progress.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] });
 
   return (
@@ -76,7 +76,7 @@ export default function UploadStatus() {
               {label}
             </Text>
             <Text style={styles.sub} numberOfLines={2}>
-              {s.phase === 'error' ? s.error : s.title || 'Untitled'}
+              {s.phase === 'error' ? s.error : s.phase === 'processing' && s.stage ? s.stage : s.title || 'Untitled'}
             </Text>
           </View>
 

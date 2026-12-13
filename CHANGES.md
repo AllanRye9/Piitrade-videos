@@ -63,3 +63,25 @@ components, and the web Discover page. One connection is yours to make: pass you
 The original FeedScreen / Pages, routes/videos.ts and lib/feed/feedRank.ts were never seen, so the original crash cause is
 unconfirmed; the new code removes those paths from the flow. Not run: ESLint, Expo/Vite builds, device or browser testing,
 and Prisma-generated queries against a live database.
+
+## 8. Large videos: cut on the device, never upload the long original
+Rule: ≤ 60 s goes straight up; longer opens the trimmer by default and cannot be posted untrimmed. Only the finished clip is
+uploaded (web: Mediabunny in `frontend/src/lib/deviceCut.ts`; phone: react-native-video-trim in `mobile/src/lib/deviceCut.ts`).
+The server keeps its own 60 s checks and the 500 MB cap as a safeguard (old app versions, hostile clients).
+
+Fixed in this pass
+- Web production build failed: Mediabunny uses BigInt literals, which the old `es2018/safari12` target cannot emit. Target is now
+  `es2020/safari14` (vite.config.js, browserslist). The cutter also loads on demand: the upload dialog chunk dropped 726 kB → 52 kB.
+- Phone: after a failed attempt (e.g. "too long"), choosing a different section re-used the clip cut for the FIRST section.
+  `startUpload` now discards the old clip unless it is a retry of the same upload (tests in `state/uploads.test.ts`).
+- Formats: AVI, WMV and FLV cannot be read on the device (Mediabunny and the phone's media code do not read them), yet the upload
+  dialogs listed them as supported. Lists, file-picker filter and messages now say MP4, MOV, M4V, 3GP, WebM, MKV.
+- No-preview trimmer (formats the browser cannot play): added a typed start-time box (`1:30`, `90`, `1:02:03`) — a slider alone is
+  too coarse on a long video. Parser tested in `features/upload/timeInput.test.ts`.
+- New tests for the web cut plan (`lib/deviceCut.test.ts`) and the phone shrink plan (`mobile/src/lib/deviceCut.test.ts`).
+
+Checked, not changed: an MP4 copy-cut that starts between keyframes still begins exactly on the chosen frame (the pre-roll is
+hidden by the file's edit list) — verified on a 10 s-keyframe test file. A WebM copy-cut cannot do that, so Mediabunny re-encodes it.
+
+Not verified here (needs a browser / a device build): the WebCodecs re-encode path, react-native-video-trim on a phone (needs a
+new native build, not Expo Go), and a real upload against a live server and database.

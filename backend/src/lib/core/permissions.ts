@@ -30,6 +30,8 @@ export const RESOURCES: ResourceDef[] = [
   { key: 'promotions', label: 'Product promotions', actions: ['view', 'manage'] },
   { key: 'payments', label: 'Mobile-money payments', actions: ['view', 'manage'] },
   { key: 'settings', label: 'Site & app settings', actions: ['view', 'edit'] },
+  { key: 'app', label: 'Mobile app releases (APK)', actions: ['view', 'create', 'edit', 'delete'] },
+  { key: 'traffic', label: 'Visitors & behaviour', actions: ['view'] },
 ];
 
 export const ALL_PERMISSIONS: string[] = RESOURCES.flatMap((r) => r.actions.map((a) => `${r.key}.${a}`));

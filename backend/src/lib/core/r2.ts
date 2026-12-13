@@ -35,7 +35,7 @@ import { HttpError } from './httpError';
  * use keep working until `npm run storage:migrate` moves them to R2.
  */
 
-export type Folder = 'videos' | 'posters' | 'avatars';
+export type Folder = 'videos' | 'posters' | 'avatars' | 'apps';
 
 interface R2Config {
   accountId: string;
@@ -96,6 +96,7 @@ function getR2(): { config: R2Config; client: S3Client } | null {
 
 const CONTENT_TYPES: Record<string, string> = {
   '.mp4': 'video/mp4',
+  '.apk': 'application/vnd.android.package-archive',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',

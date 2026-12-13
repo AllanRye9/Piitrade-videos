@@ -280,3 +280,13 @@ export function layoutOverlay(text: string, frameWidth: number, frameHeight: num
     size = Math.max(10, Math.floor(size * 0.9));
   }
 }
+
+/**
+ * After the chosen section has been cut out of a long video on the device, the new file starts at 0: cuts the person drew
+ * on the long source's timeline move back by where the section started. Everything else (text, speed, look…) is already
+ * measured on the finished clip and stays as it is.
+ */
+export function rebaseEdit(e: EditState, offsetSeconds: number): EditState {
+  if (!offsetSeconds) return e;
+  return { ...e, cuts: e.cuts.map((c) => ({ start: r3(Math.max(0, c.start - offsetSeconds)), end: r3(Math.max(0, c.end - offsetSeconds)) })) };
+}

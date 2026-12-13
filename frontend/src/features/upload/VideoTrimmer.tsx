@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import type { TrimRange } from '../../lib/api';
 import { useAudioSync } from './useAudioSync';
+import { parseTimeInput } from './timeInput';
 import type { AudioPreview } from './useAudioSync';
 
 interface Props {
@@ -49,6 +50,44 @@ function formatTime(seconds: number): string {
  * gets posted. Nothing is re-encoded in the browser: the chosen
  * start/end are sent with the upload and the server cuts the file.
  */
+/** Type the exact start (e.g. 1:30) — a slider alone is too coarse on a long video. */
+function StartTimeBox({ start, maxStart, onCommit }: { start: number; maxStart: number; onCommit: (start: number) => void }) {
+  const [text, setText] = useState(formatTime(start));
+  const [focused, setFocused] = useState(false);
+  // Follow the slider, but never overwrite what the person is typing.
+  useEffect(() => {
+    if (!focused) setText(formatTime(start));
+  }, [start, focused]);
+  const parsed = parseTimeInput(text);
+  const invalid = text.trim() !== '' && (parsed === null || parsed > maxStart);
+  function commit() {
+    if (parsed !== null && parsed <= maxStart) onCommit(round(parsed));
+    else setText(formatTime(start));
+  }
+  return (
+    <label className="flex items-center gap-2 text-xs text-fg-muted">
+      <span>Or type the start time</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={text}
+        onFocus={() => setFocused(true)}
+        onBlur={() => {
+          setFocused(false);
+          commit();
+        }}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        }}
+        aria-label="Clip start time (minutes:seconds)"
+        aria-invalid={invalid}
+        className={`w-24 rounded-card bg-white/[0.06] px-2.5 py-1.5 text-sm text-white outline-none ring-1 ${invalid ? 'ring-red-400' : 'ring-line'} focus:ring-2 focus:ring-brand-orange/70`}
+      />
+    </label>
+  );
+}
+
 export default function VideoTrimmer({ previewUrl, duration, maxSeconds, value, onChange, audio = null }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -209,6 +248,11 @@ export default function VideoTrimmer({ previewUrl, duration, maxSeconds, value, 
             className="w-full accent-brand-orange"
           />
         </label>
+        <StartTimeBox
+          start={value.start}
+          maxStart={maxStart}
+          onCommit={(start) => onChange({ start, end: round(Math.min(duration, start + maxSeconds)) })}
+        />
       </div>
     );
   }

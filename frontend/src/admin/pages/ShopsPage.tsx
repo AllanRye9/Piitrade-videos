@@ -183,12 +183,7 @@ export default function ShopsPage() {
                   {can('sites.edit') && <IconButton label="Edit" onClick={() => setEditing(s)}><Pencil size={16} /></IconButton>}
                   {can('sites.edit') && <IconButton label="Rotate secret" onClick={() => setRotating(s)}><RefreshCw size={16} className="text-amber-300" /></IconButton>}
                   {can('sites.delete') && (
-                    <IconButton
-                      label={(s.clicks ?? 0) > 0 || (s.conversions ?? 0) > 0 ? 'Can’t delete: this shop has click or sales history. Disable it instead.' : 'Delete'}
-                      danger
-                      disabled={(s.clicks ?? 0) > 0 || (s.conversions ?? 0) > 0}
-                      onClick={() => setDeleting(s)}
-                    >
+                    <IconButton label="Delete" danger onClick={() => setDeleting(s)}>
                       <Trash2 size={16} />
                     </IconButton>
                   )}
@@ -227,11 +222,8 @@ export default function ShopsPage() {
         />
       )}
       {deleting && (
-        <ConfirmDialog
-          danger
-          title="Delete shop"
-          confirmLabel="Delete"
-          message={<>Delete <b>{deleting.name}</b>? Products pinned to it are removed. Shops with click history can’t be deleted — disable them instead.</>}
+        <DeleteShopDialog
+          site={deleting}
           onConfirm={async () => {
             await adminApi.deleteSite(deleting.id);
             toast('Shop deleted');
@@ -241,5 +233,50 @@ export default function ShopsPage() {
         />
       )}
     </>
+  );
+}
+
+/** Deleting always works. This shows what goes with the shop, and when sales or payments are involved asks for the shop's name as a deliberate second step. */
+function DeleteShopDialog({ site, onConfirm, onClose }: { site: { id: string; name: string }; onConfirm: () => Promise<void>; onClose: () => void }) {
+  const { data, loading } = useFetch(() => adminApi.siteImpact(site.id), [site.id]);
+  const [typed, setTyped] = useState('');
+  const history = data ? data.clicks + data.conversions + data.applications + data.payments > 0 : false;
+  const rows: Array<[string, number]> = data
+    ? ([['Products pinned to videos', data.pins], ['Saved items', data.saved], ['Click history', data.clicks], ['Reported sales', data.conversions], ['Old cash payout records', data.payouts], ['Promotion applications', data.applications], ['Mobile-money payment records', data.payments]] as Array<[string, number]>).filter(([, n]) => n > 0)
+    : [];
+  const ready = !loading && !!data && (!history || typed.trim().toLowerCase() === site.name.trim().toLowerCase());
+  return (
+    <ConfirmDialog
+      danger
+      title="Delete shop"
+      confirmLabel="Delete shop and its data"
+      message={<>Delete <b>{site.name}</b> for good? This cannot be undone. Creators keep the points they already earned.</>}
+      onConfirm={async () => {
+        if (!ready) throw new Error(history ? 'Type the shop name to confirm.' : 'Still checking what is linked — try again in a moment.');
+        await onConfirm();
+      }}
+      onClose={onClose}
+    >
+      <div className="mt-3 text-sm">
+        {loading && <p className="text-fg-faint">Checking what is linked to this shop…</p>}
+        {data && rows.length === 0 && <p className="text-fg-muted">Nothing else is linked to this shop.</p>}
+        {rows.length > 0 && (
+          <>
+            <p className="text-fg-muted mb-1.5">Removed together with it:</p>
+            <ul className="space-y-1 rounded-tile bg-white/5 p-3">
+              {rows.map(([label, n]) => (
+                <li key={label} className="flex justify-between text-white"><span>{label}</span><b className="tabular-nums">{n.toLocaleString()}</b></li>
+              ))}
+            </ul>
+          </>
+        )}
+        {history && (
+          <label className="block mt-3">
+            <span className="text-fg-muted text-xs">This shop has sales or payment records. Type <b className="text-white">{site.name}</b> to confirm.</span>
+            <input className={inputCls + ' mt-1'} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+          </label>
+        )}
+      </div>
+    </ConfirmDialog>
   );
 }

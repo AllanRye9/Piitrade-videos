@@ -201,18 +201,23 @@ export const api = {
     request<unknown>('/api/frame-search', json('POST', { videoId, atMs: Math.max(0, Math.round(Number.isFinite(atMs) ? atMs : 0)) })).then(normalizeFrameResponse),
   shareVideo: (id: string) => request<{ shares: number }>(`/api/videos/${id}/share`, { method: 'POST' }),
 
+  /**
+   * Sends the file in ONE request that ends as soon as the file has arrived (the server processes it in the
+   * background), then polls the job until it is done or failed. Neither step can hang: a stalled upload is aborted
+   * after 60 s without progress, and processing reports a real percentage and an explicit ending.
+   */
   uploadVideo: (
     file: LocalFile,
     title: string,
     description: string,
-    onProgress?: (pct: number) => void,
+    onProgress?: (pct: number, info?: { phase: 'uploading' | 'processing'; stage?: string }) => void,
     trim?: TrimRange | null,
     audio?: AudioUpload | null,
     idempotencyKey?: string,
     products?: ProductPin[],
     edits?: Record<string, unknown> | null
-  ) =>
-    new Promise<{ video: Video }>((resolve, reject) => {
+  ): Promise<{ video: Video }> =>
+    new Promise<{ jobId: string | null; video?: Video }>((resolve, reject) => {
       const form = new FormData();
       // React Native's FormData accepts { uri, name, type } and streams the file from disk.
       form.append('video', file as unknown as Blob);
@@ -231,35 +236,87 @@ export const api = {
         form.append('audio', audio.file as unknown as Blob);
       }
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', buildApiUrl(API_BASE, '/api/videos'));
+      xhr.open('POST', buildApiUrl(API_BASE, '/api/videos/jobs'));
       xhr.setRequestHeader('Accept', 'application/json');
       xhr.setRequestHeader('X-Session-Id', getSessionId());
       // Same key on every retry of this upload, so a retry after a dropped connection returns the
       // video the server already created instead of posting a duplicate.
       if (idempotencyKey) xhr.setRequestHeader('X-Idempotency-Key', idempotencyKey);
+      let stall: ReturnType<typeof setTimeout> | null = null;
+      let stalled = false;
+      const arm = () => {
+        if (stall) clearTimeout(stall);
+        stall = setTimeout(() => {
+          stalled = true;
+          xhr.abort();
+        }, 60_000);
+      };
+      const disarm = () => {
+        if (stall) clearTimeout(stall);
+        stall = null;
+      };
+      arm();
       xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+        arm();
+        if (e.lengthComputable && onProgress) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)), { phase: 'uploading', stage: 'Uploading' });
       };
       xhr.onload = () => {
+        disarm();
         setOffline(false);
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             resolve(JSON.parse(xhr.responseText));
           } catch {
-            reject(new ApiError(describeBadSuccessBody({ method: 'POST', path: '/api/videos', status: xhr.status, base: API_BASE, body: xhr.responseText }), { status: xhr.status, path: '/api/videos' }));
+            reject(new ApiError(describeBadSuccessBody({ method: 'POST', path: '/api/videos/jobs', status: xhr.status, base: API_BASE, body: xhr.responseText }), { status: xhr.status, path: '/api/videos/jobs' }));
           }
           return;
         }
-        const { message, fields } = describeHttpFailure({ method: 'POST', path: '/api/videos', status: xhr.status, base: API_BASE, body: xhr.responseText });
+        const { message, fields } = describeHttpFailure({ method: 'POST', path: '/api/videos/jobs', status: xhr.status, base: API_BASE, body: xhr.responseText });
         if (xhr.status === 401 && fields?.code === 'SIGN_IN_REQUIRED') onSignInRequired?.();
-        reject(new ApiError(message, { code: fields?.code, duration: fields?.duration, maxSeconds: fields?.maxSeconds, status: xhr.status, path: '/api/videos' }));
+        reject(new ApiError(message, { code: fields?.code, duration: fields?.duration, maxSeconds: fields?.maxSeconds, status: xhr.status, path: '/api/videos/jobs' }));
       };
       xhr.onerror = () => {
+        disarm();
         setOffline(true);
-        reject(new ApiError(`POST /api/videos failed — can’t reach ${hostLabel(API_BASE)}. Check your connection and try again.`, { path: '/api/videos' }));
+        reject(new ApiError(`POST /api/videos/jobs failed — can’t reach ${hostLabel(API_BASE)}. Check your connection and try again.`, { path: '/api/videos/jobs' }));
       };
-      xhr.onabort = () => reject(new ApiError('POST /api/videos was cancelled', { path: '/api/videos' }));
+      xhr.onabort = () => {
+        disarm();
+        reject(new ApiError(stalled ? 'The upload stopped moving — your connection may have dropped. Tap Retry to continue.' : 'POST /api/videos/jobs was cancelled', { path: '/api/videos/jobs' }));
+      };
       xhr.send(form);
+    }).then(async (accepted) => {
+      if (!accepted.jobId && accepted.video) return { video: accepted.video };
+      onProgress?.(0, { phase: 'processing', stage: 'Starting' });
+      let lastKey = '';
+      let lastChange = Date.now();
+      let failures = 0;
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 1500));
+        let job: any;
+        try {
+          job = await request<any>(`/api/videos/jobs/${accepted.jobId}`);
+          failures = 0;
+        } catch (err) {
+          if (err instanceof ApiError && err.status && err.status < 500 && err.status !== 429) throw err; // the server answered (e.g. the job is gone after a restart)
+          if (++failures > 20) throw new ApiError('Lost contact with the server while your video was processing. Check your connection and tap Retry.');
+          continue;
+        }
+        if (job?.status === 'done' && job.video) return { video: normalizeVideo(job.video) as Video };
+        if (job?.status === 'error') {
+          const e = job.error || {};
+          throw new ApiError(e.message || 'Could not process this video', { code: e.code, duration: e.duration, maxSeconds: e.maxSeconds, status: e.httpStatus });
+        }
+        const stage = job?.status === 'queued' ? (job.queuePosition > 1 ? `Waiting — ${job.queuePosition - 1} ahead of you` : 'Waiting to start') : String(job?.stage || 'Processing');
+        onProgress?.(Number(job?.progress) || 0, { phase: 'processing', stage });
+        const key = `${job?.status}|${job?.stage}|${job?.progress}`;
+        if (key !== lastKey) {
+          lastKey = key;
+          lastChange = Date.now();
+        } else if (Date.now() - lastChange > 12 * 60 * 1000) {
+          throw new ApiError('Processing is taking much longer than expected. Please try again, or use a shorter or smaller clip.');
+        }
+      }
     }),
 
   like: (id: string) => request<{ liked: boolean; likes: number }>(`/api/videos/${id}/like`, { method: 'POST' }),

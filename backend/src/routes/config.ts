@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { getSettings } from '../lib/core/settings';
+import { getLatestRelease } from './app';
 
 /**
  * GET /api/config — what the web and mobile apps need to know at start-up: when to ask guests to sign in,
@@ -9,9 +10,11 @@ import { getSettings } from '../lib/core/settings';
 const router = Router();
 
 router.get('/', async (_req: Request, res: Response) => {
-  const s = await getSettings();
+  const [s, latest] = await Promise.all([getSettings(), getLatestRelease()]);
+  // The published APK (Admin → Mobile app) fills the in-app update prompt unless an admin typed their own link/version.
+  const app = { ...s.app, latestVersion: s.app.latestVersion || latest?.version || '', updateUrl: s.app.updateUrl || latest?.url || '', download: latest };
   res.set('Cache-Control', 'public, max-age=30');
-  res.json({ ...s, serverTime: new Date().toISOString() });
+  res.json({ ...s, app, serverTime: new Date().toISOString() });
 });
 
 export default router;

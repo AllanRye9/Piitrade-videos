@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import './styles/index.css';
+import VisitTracker from './components/VisitTracker';
 
 const SITE_TITLE = 'Piitrade Videos — Discover Products Through Video';
 const SITE_DESCRIPTION = 'Discover short videos from the Piitrade marketplace, see products in action, and find listings on piitrade.com.';
@@ -105,6 +106,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <RouteSeo />
+      <VisitTracker />
       <Suspense fallback={<div className="min-h-dvh bg-canvas" role="status" aria-label="Loading page" />}>
         <Routes>
           {/* Admin dashboard. Owns its own auth provider, so the consumer app

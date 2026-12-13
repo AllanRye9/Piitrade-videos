@@ -7,6 +7,7 @@ import compression from 'compression';
 import multer from 'multer';
 import fs from 'fs';
 import videosRouter from './routes/videos';
+import videoUploadsRouter from './routes/videoUploads';
 import visualSearchRouter from './routes/visualSearch';
 import authRouter from './routes/auth';
 import adminRouter from './routes/admin';
@@ -22,16 +23,21 @@ import savedItemsRouter from './routes/savedItems';
 import eventsRouter from './routes/events';
 import partnersRouter from './routes/partners';
 import configRouter from './routes/config';
+import appRouter, { apkAliasRouter } from './routes/app';
+import trackRouter from './routes/track';
+import { startTrackingJobs } from './lib/tracking';
 import pointsRouter from './routes/points';
 import promotionsRouter from './routes/promotions';
 import paymentsRouter from './routes/payments';
 import { startRewardJobs } from './lib/rewards/jobs';
+import { startStagingSweeper } from './lib/uploads/staging';
+import { startJobJanitor } from './lib/video/jobs';
 import { enforceSiteSettings } from './middleware/siteSettings';
 import { ensureDefaultSite } from './lib/shops/sites';
-import { UPLOAD_ROOT, VIDEOS_DIR, POSTERS_DIR, PRODUCTS_DIR, AVATARS_DIR } from './paths';
+import { UPLOAD_ROOT, VIDEOS_DIR, POSTERS_DIR, PRODUCTS_DIR, AVATARS_DIR, APPS_DIR } from './paths';
 import { HttpError } from './lib/core/httpError';
 
-for (const dir of [VIDEOS_DIR, POSTERS_DIR, PRODUCTS_DIR, AVATARS_DIR]) {
+for (const dir of [VIDEOS_DIR, POSTERS_DIR, PRODUCTS_DIR, AVATARS_DIR, APPS_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -54,12 +60,18 @@ app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = buf;
 
 // Uploaded files are named with random UUIDs and never overwritten in
 // place, so it's safe to let browsers/CDNs cache them aggressively.
+// APKs are only handed out through /api/app/download (which counts them); never as plain static files.
+app.use('/uploads/apps', (_req, res) => res.status(404).end());
 app.use('/uploads', express.static(UPLOAD_ROOT, { maxAge: '7d', immutable: true }));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 // Maintenance mode and feature switches (Admin → Site & app settings) apply to everything below.
 app.use('/api', enforceSiteSettings);
 app.use('/api/config', configRouter);
+app.use('/api/app', appRouter);
+app.use(apkAliasRouter);
+app.use('/api/track', trackRouter);
+app.use('/api/videos', videoUploadsRouter); // resumable uploads + background jobs (before the :id routes)
 app.use('/api/videos', videosRouter);
 app.use('/api/visual-search', visualSearchRouter);
 app.use('/api/auth', authRouter);
@@ -117,6 +129,9 @@ process.on('unhandledRejection', (reason) => {
 });
 
 startRewardJobs();
+startStagingSweeper();
+startTrackingJobs();
+startJobJanitor();
 ensureDefaultSite().catch((err) => console.error('Could not ensure the default shop:', err));
 
 app.listen(PORT, () => {

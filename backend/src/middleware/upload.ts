@@ -16,7 +16,7 @@ function makeStorage(subdir: string) {
 
 // Extensions accepted for upload — the formats phones/screen
 // recorders/desktop tools most commonly produce for short clips.
-const ACCEPTED_VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.mov', '.webm', '.3gp', '.avi', '.mkv', '.wmv', '.flv']);
+export const ACCEPTED_VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.mov', '.webm', '.3gp', '.avi', '.mkv', '.wmv', '.flv']);
 
 export const MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024;
 
@@ -65,7 +65,7 @@ export const uploadImage = multer({
 // phones/recorders/music apps commonly produce. The browser can't
 // decode all of these for the live preview (FLAC/Opus in Safari, for
 // instance), but the server accepts and mixes every one of them.
-const ACCEPTED_AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.oga', '.opus', '.flac', '.weba']);
+export const ACCEPTED_AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.oga', '.opus', '.flac', '.weba']);
 export const AUDIO_FORMATS_LABEL = 'MP3, M4A, AAC, WAV, OGG, Opus, FLAC';
 
 /** The video upload endpoint: the video itself (`video`) plus an optional

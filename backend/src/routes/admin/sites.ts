@@ -137,18 +137,49 @@ router.post('/:id/test', requirePermission('sites.view'), async (req: AuthedRequ
   res.json(await checkListingApi(site.apiBase, site.country));
 });
 
-// DELETE /api/admin/sites/:id — only shops with no click history; otherwise disable (the ledger must stay intact).
+/** Everything that goes away with a shop, so the admin sees it before confirming. */
+async function impactOf(siteId: string) {
+  const [pins, clicks, conversions, saved, applications, payments, payouts] = await Promise.all([
+    prisma.videoProduct.count({ where: { siteId } }),
+    prisma.click.count({ where: { siteId } }),
+    prisma.conversion.count({ where: { siteId } }),
+    prisma.savedItem.count({ where: { siteId } }),
+    prisma.promotionApplication.count({ where: { siteId } }),
+    prisma.momoPayment.count({ where: { application: { siteId } } }),
+    prisma.payoutEntry.count({ where: { conversion: { siteId } } }),
+  ]);
+  return { pins, clicks, conversions, saved, applications, payments, payouts };
+}
+
+// GET /api/admin/sites/:id/impact — what deleting this shop would remove.
+router.get('/:id/impact', requirePermission('sites.delete'), async (req: AuthedRequest, res: Response) => {
+  const site = await prisma.site.findUnique({ where: { id: req.params.id } });
+  if (!site) throw new HttpError(404, 'Shop not found');
+  res.json({ name: site.name, ...(await impactOf(site.id)) });
+});
+
+// DELETE /api/admin/sites/:id — always works, whatever is linked to the shop. Its pinned products, saved items, click
+// and sales history, promotion applications and their payment records are removed with it (the counts go to the
+// activity log first, so there is a record of what was deleted). Creators keep any points they already earned.
 router.delete('/:id', requirePermission('sites.delete'), async (req: AuthedRequest, res: Response) => {
   const site = await prisma.site.findUnique({ where: { id: req.params.id } });
   if (!site) throw new HttpError(404, 'Shop not found');
-  if ((await prisma.click.count({ where: { siteId: site.id } })) > 0) {
-    throw new HttpError(409, 'This shop has click history, so it can’t be deleted. Disable it instead.');
-  }
-  if ((await prisma.promotionApplication.count({ where: { siteId: site.id } })) > 0) {
-    throw new HttpError(409, 'This shop has promotion applications, so it can’t be deleted. Disable it instead.');
-  }
-  await prisma.site.delete({ where: { id: site.id } });
-  audit(req, 'site.delete', 'site', site.id, site.name);
+  const impact = await impactOf(site.id);
+  await prisma.$transaction(async (tx: any) => {
+    await tx.payoutEntry.deleteMany({ where: { conversion: { siteId: site.id } } });
+    await tx.conversion.deleteMany({ where: { siteId: site.id } });
+    await tx.click.deleteMany({ where: { siteId: site.id } });
+    await tx.momoPayment.deleteMany({ where: { application: { siteId: site.id } } });
+    await tx.promotionApplication.deleteMany({ where: { siteId: site.id } });
+    await tx.site.delete({ where: { id: site.id } });
+  });
+  audit(
+    req,
+    'site.delete',
+    'site',
+    site.id,
+    `${site.name} — removed with it: ${impact.pins} pinned products, ${impact.clicks} clicks, ${impact.conversions} sales, ${impact.applications} promotion applications, ${impact.payments} payments, ${impact.saved} saved items`
+  );
   invalidateShopCache();
   res.status(204).send();
 });

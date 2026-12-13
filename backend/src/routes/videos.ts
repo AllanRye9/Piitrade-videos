@@ -404,7 +404,13 @@ router.get('/:id', async (req: Request, res: Response) => {
 // The editor can also add an audio track (`audio`): it replaces the
 // video's own sound, at `audioVolume`, starting `audioStart` seconds into
 // the audio, and cut to the clip's length.
-const createVideo = async (req: Request, res: Response) => {
+/** What the processing code reports back to whoever is waiting on it (the background job); a no-op for the old one-request upload. */
+export interface ProduceHooks {
+  stage?: (stage: string, progress?: number) => void;
+  progress?: (percent: number) => void;
+}
+
+export async function produceVideo(req: Request, hooks: ProduceHooks = {}): Promise<Record<string, unknown>> {
   const files = (req.files || {}) as { [field: string]: Express.Multer.File[] };
   const file = files.video?.[0];
   const audioFile = files.audio?.[0];
@@ -540,6 +546,10 @@ const createVideo = async (req: Request, res: Response) => {
     transcodeOptions.durationSeconds = keep.length;
   }
   if (audio) transcodeOptions.audio = audio;
+  transcodeOptions.expectedSeconds = keep.length;
+  // The transcode is the long part: it owns 8%–88% of the bar.
+  transcodeOptions.onProgress = (pct) => hooks.progress?.(8 + pct * 0.8);
+  hooks.stage?.('Optimising your video', 8);
   try {
     await transcodeToMp4(file.path, transcodedPath, transcodeOptions);
   } catch (err) {
@@ -567,6 +577,7 @@ const createVideo = async (req: Request, res: Response) => {
     );
   }
 
+  hooks.stage?.('Creating the cover image', 90);
   let posterFilename: string | null = null;
   try {
     const posterName = `${path.parse(transcodedFilename).name}.jpg`;
@@ -591,6 +602,11 @@ const createVideo = async (req: Request, res: Response) => {
   // or the upload call itself fails) the local files stay in place and
   // are served locally instead, so a misconfigured or briefly-down
   // bucket never blocks a video posting.
+  // The size the file was stored at, so the apps can pick the right fit before the first frame loads. Measured BEFORE the
+  // local copy is deleted after the cloud upload — measuring afterwards found no file and always stored no size.
+  const storedProbe = await probeVideo(transcodedPath).catch(() => null);
+
+  hooks.stage?.('Saving to storage', 94);
   let finalVideoFilename: string = transcodedFilename;
   let finalPosterFilename: string | null = posterFilename;
   try {
@@ -624,9 +640,7 @@ const createVideo = async (req: Request, res: Response) => {
     await ensureHandle(sessionId);
   }
 
-  // The size the file was stored at, so the apps can pick the right fit before the first frame loads.
-  const storedProbe = await probeVideo(transcodedPath).catch(() => null);
-
+  hooks.stage?.('Publishing', 98);
   const video = await prisma.video.create({
     data: {
       title,
@@ -647,7 +661,12 @@ const createVideo = async (req: Request, res: Response) => {
   if (cleanProducts.length) await replaceVideoProducts(video.id, cleanProducts);
 
   const uploaderMap = await fetchUploadersFor([video], sessionId);
-  res.status(201).json({ video: (await attachProducts([serialize(video, undefined, video.uploaderSessionId ? uploaderMap.get(video.uploaderSessionId) : null)]))[0] });
+  return { video: (await attachProducts([serialize(video, undefined, video.uploaderSessionId ? uploaderMap.get(video.uploaderSessionId) : null)]))[0] };
+}
+
+// The original one-request upload (multipart POST /api/videos): kept so apps that have not updated yet keep working.
+const createVideo = async (req: Request, res: Response) => {
+  res.status(201).json(await produceVideo(req));
 };
 
 // Uploads transcode inside the request, so a slow proxy can cut the connection after the
@@ -655,6 +674,14 @@ const createVideo = async (req: Request, res: Response) => {
 // a per-attempt X-Idempotency-Key: a repeat returns the video already created (200), and a
 // repeat while the first is still processing gets 409 instead of starting a second transcode.
 const uploadsInFlight = new Set<string>();
+
+/** The video an earlier attempt of this same upload already created (same person, same key), serialized — or null. */
+export async function videoAlreadyUploaded(sessionId: string, key: string): Promise<Record<string, unknown> | null> {
+  const existing: VideoRecord | null = await prisma.video.findUnique({ where: { uploadKey: key } });
+  if (!existing || existing.uploaderSessionId !== sessionId) return null;
+  const uploaderMap = await fetchUploadersFor([existing], sessionId);
+  return { video: (await attachProducts([serialize(existing, undefined, existing.uploaderSessionId ? uploaderMap.get(existing.uploaderSessionId) : null)]))[0] };
+}
 
 router.post('/', requireAccount, uploadLimiter, uploadVideoWithAudio, async (req: Request, res: Response) => {
   const key = String(req.header('x-idempotency-key') || '').trim().slice(0, 64);

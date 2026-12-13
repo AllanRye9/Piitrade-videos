@@ -38,6 +38,13 @@
             }
         },
         {
+            "source": "/app.apk",
+            "destination": {
+                "type": "service",
+                "service": "backend"
+            }
+        },
+        {
             "source": "/embed.js",
             "destination": {
                 "type": "service",

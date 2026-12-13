@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Banknote, BarChart3, Coins, CreditCard, Megaphone, Handshake, Flag, Film, LayoutDashboard, LogOut, Server, Settings2, MapPin, Menu, MessageSquare, ScrollText, ShieldCheck, ShoppingBag, Store, UserCircle, Users, X } from 'lucide-react';
+import { Banknote, BarChart3, Coins, CreditCard, Megaphone, Handshake, Flag, Film, LayoutDashboard, LogOut, Server, Settings2, MapPin, Menu, Smartphone, Activity, MessageSquare, ScrollText, ShieldCheck, ShoppingBag, Store, UserCircle, Users, X } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { ADMIN_BASE } from './paths';
 import { Badge, PageErrorBoundary, cx } from './ui';
@@ -41,7 +41,11 @@ const NAV: Array<{ heading?: string; items: NavItem[] }> = [
   },
   {
     heading: 'Site & app',
-    items: [{ to: 'settings', label: 'Settings', icon: Settings2, permission: 'settings.view' }],
+    items: [
+      { to: 'traffic', label: 'Visitors', icon: Activity, permission: 'traffic.view' },
+      { to: 'app', label: 'Mobile app', icon: Smartphone, permission: 'app.view' },
+      { to: 'settings', label: 'Settings', icon: Settings2, permission: 'settings.view' },
+    ],
   },
   {
     heading: 'Administration',

@@ -1,7 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import type { LocalFile } from '../api';
 
-const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', '3gp', 'avi', 'mkv', 'wmv', 'flv'];
+/** Formats a phone can read and cut on the device (AVI, WMV and FLV cannot be, so they are refused up front). */
+const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'webm', '3gp', 'mkv'];
 const MIME_BY_EXT: Record<string, string> = {
   mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp',
   avi: 'video/x-msvideo', mkv: 'video/x-matroska', wmv: 'video/x-ms-wmv', flv: 'video/x-flv',
@@ -19,6 +20,10 @@ export interface PickedVideo {
   /** Seconds, or null when the OS didn't report it. */
   duration: number | null;
   uri: string;
+  /** File size and frame size when the OS reports them (used to decide whether to shrink before upload). */
+  bytes?: number | null;
+  width?: number | null;
+  height?: number | null;
 }
 
 /** Opens the system gallery for a video. Returns null if cancelled. Throws a readable Error if blocked. */
@@ -27,11 +32,14 @@ export async function pickVideo(): Promise<PickedVideo | null> {
   if (res.canceled || !res.assets?.[0]) return null;
   const a = res.assets[0];
   const ext = extOf(a.fileName || '') || extOf(a.uri) || 'mp4';
-  if (!VIDEO_EXT.includes(ext)) throw new Error('Unsupported video format. Supported: MP4, MOV, WebM, M4V, 3GP, AVI, MKV, WMV, FLV.');
+  if (!VIDEO_EXT.includes(ext)) throw new Error('Unsupported video format. Please use MP4, MOV, M4V, 3GP, WebM or MKV.');
   return {
     file: { uri: a.uri, name: a.fileName && extOf(a.fileName) ? a.fileName : `video.${ext}`, type: a.mimeType || MIME_BY_EXT[ext] || 'video/mp4' },
     duration: a.duration != null ? a.duration / 1000 : null,
     uri: a.uri,
+    bytes: a.fileSize ?? null,
+    width: a.width ?? null,
+    height: a.height ?? null,
   };
 }
 

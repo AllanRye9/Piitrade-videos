@@ -8,7 +8,23 @@ export default defineConfig({
     // Vite's default "evergreen only" esnext-ish target, so the app
     // doesn't ship syntax that silently fails to parse on them.
     build: {
-        target: ['es2018', 'safari12'],
+        target: ['es2020', 'safari14'],
+        reportCompressedSize: false,
+        rollupOptions: {
+            output: {
+                // React and the router change rarely, so they get their own long-cached file instead of being re-downloaded
+                // every time the app's own code changes — and the home page no longer ships the admin area's code with it.
+                manualChunks: function (id) {
+                    if (!id.includes('node_modules'))
+                        return undefined;
+                    if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler|@remix-run)\//.test(id))
+                        return 'react-vendor';
+                    if (id.includes('lucide-react'))
+                        return 'icons';
+                    return undefined;
+                },
+            },
+        },
     },
     server: {
         host: true,

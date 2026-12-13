@@ -229,5 +229,19 @@ export interface SiteConfig {
   maintenance: { enabled: boolean; message: string };
   announcement: { enabled: boolean; text: string; link: string; level: 'info' | 'success' | 'warning'; version: string };
   features: { signups: boolean; uploads: boolean; comments: boolean; partnerApplications: boolean };
-  app: { minVersion: string; latestVersion: string; updateUrl: string; updateMessage: string };
+  app: { minVersion: string; latestVersion: string; updateUrl: string; updateMessage: string; download?: AppDownload | null };
+  appPopup: { enabled: boolean; firstAfterSeconds: number; repeatEveryHours: number; maxTimes: number; quietDaysAfterDownload: number; audience: 'android' | 'mobile' | 'all'; title: string; message: string; buttonLabel: string; version: string };
+  analytics: { enabled: boolean; retentionDays: number; respectDoNotTrack: boolean };
+}
+
+/** The APK currently offered for download (Admin → Mobile app). */
+export interface AppDownload {
+  id: string;
+  version: string;
+  size: number;
+  notes: string;
+  mandatory: boolean;
+  sha256: string;
+  url: string;
+  releasedAt: string;
 }

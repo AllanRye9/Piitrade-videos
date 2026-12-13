@@ -16,6 +16,8 @@ export const PIITRADE_SITE_URL = (process.env.EXPO_PUBLIC_PIITRADE_SITE_URL || '
 
 /** Keep in sync with MAX_VIDEO_SECONDS in backend/src/lib/video/videoLimits.ts. */
 export const MAX_VIDEO_SECONDS = 60;
+/** Largest file the server accepts. Keep in sync with MAX_VIDEO_UPLOAD_BYTES in backend/src/middleware/upload.ts. */
+export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 
 /**
  * Resolves what the backend sent for a video, poster or avatar into a loadable URL: backend-relative paths

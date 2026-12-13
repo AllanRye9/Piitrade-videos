@@ -60,6 +60,30 @@ export interface SiteSettings {
   };
   /** Mobile app version policy: below `minVersion` the app asks for an update and cannot be used. */
   app: { minVersion: string; latestVersion: string; updateUrl: string; updateMessage: string };
+  /**
+   * The "get the app" pop-up on the website's home page. It only appears while an APK is published
+   * (Admin → Mobile app), never inside the app itself, and follows the timing below.
+   */
+  appPopup: {
+    enabled: boolean;
+    /** Seconds on the home page before the first pop-up. */
+    firstAfterSeconds: number;
+    /** Hours before it comes back after someone closes it. */
+    repeatEveryHours: number;
+    /** Most times one person is shown it, in total; 0 = no limit. */
+    maxTimes: number;
+    /** After someone taps Download, leave them alone for this many days. */
+    quietDaysAfterDownload: number;
+    /** Who sees it: Android phones only, any phone or tablet, or everyone. */
+    audience: 'android' | 'mobile' | 'all';
+    title: string;
+    message: string;
+    buttonLabel: string;
+    /** Changes when the text changes or an admin chooses "show again to everyone", so earlier dismissals no longer count. */
+    version: string;
+  };
+  /** Visitor and behaviour tracking (Admin → Visitors). No IP address is stored. */
+  analytics: { enabled: boolean; retentionDays: number; respectDoNotTrack: boolean };
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -70,6 +94,19 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   rewards: { enabled: true, unitsPerPoint: 10_000, minPointsPerSale: 1, maxPointsPerSale: 0, holdDays: 7, redeemThreshold: 100 },
   promotions: { enabled: true, payWindowHours: 72, allowPoints: true, mtn: true, airtel: true, maxOpenPerUser: 5 },
   app: { minVersion: '', latestVersion: '', updateUrl: '', updateMessage: 'A new version of Piitrade Videos is required to continue.' },
+  appPopup: {
+    enabled: true,
+    firstAfterSeconds: 20,
+    repeatEveryHours: 24,
+    maxTimes: 5,
+    quietDaysAfterDownload: 30,
+    audience: 'android',
+    title: 'Get the Piitrade Videos app',
+    message: 'Watch faster, upload in the background and get notified about new videos. Free for Android.',
+    buttonLabel: 'Download the app',
+    version: '0',
+  },
+  analytics: { enabled: true, retentionDays: 180, respectDoNotTrack: true },
 };
 
 const bad = (field: string, why: string) => new HttpError(400, `${field}: ${why}`, { code: 'INVALID_SETTING' });
@@ -181,6 +218,34 @@ export function applySettingsPatch(base: SiteSettings, patch: unknown): SiteSett
       throw bad('app.minVersion', 'cannot be higher than the latest version');
     }
   }
+  const pp = patch.appPopup;
+  if (pp !== undefined) {
+    if (!isObj(pp)) throw bad('appPopup', 'must be an object');
+    const before = JSON.stringify([base.appPopup.enabled, base.appPopup.title, base.appPopup.message, base.appPopup.buttonLabel]);
+    if ('enabled' in pp) out.appPopup.enabled = bool(pp.enabled, 'appPopup.enabled');
+    if ('firstAfterSeconds' in pp) out.appPopup.firstAfterSeconds = Math.round(num(pp.firstAfterSeconds, 'appPopup.firstAfterSeconds', 0, 3600));
+    if ('repeatEveryHours' in pp) out.appPopup.repeatEveryHours = num(pp.repeatEveryHours, 'appPopup.repeatEveryHours', 0.1, 24 * 90);
+    if ('maxTimes' in pp) out.appPopup.maxTimes = Math.round(num(pp.maxTimes, 'appPopup.maxTimes', 0, 1000));
+    if ('quietDaysAfterDownload' in pp) out.appPopup.quietDaysAfterDownload = Math.round(num(pp.quietDaysAfterDownload, 'appPopup.quietDaysAfterDownload', 0, 365));
+    if ('audience' in pp) {
+      if (pp.audience !== 'android' && pp.audience !== 'mobile' && pp.audience !== 'all') throw bad('appPopup.audience', 'must be android, mobile or all');
+      out.appPopup.audience = pp.audience;
+    }
+    if ('title' in pp) out.appPopup.title = text(pp.title, 'appPopup.title', 80);
+    if ('message' in pp) out.appPopup.message = text(pp.message, 'appPopup.message', 240);
+    if ('buttonLabel' in pp) out.appPopup.buttonLabel = text(pp.buttonLabel, 'appPopup.buttonLabel', 30);
+    if (out.appPopup.enabled && (!out.appPopup.title || !out.appPopup.buttonLabel)) throw bad('appPopup.title', 'a title and a button label are required while the pop-up is on');
+    // Switching it on, new wording, or an explicit "show again" must reach people who closed the earlier one.
+    const after = JSON.stringify([out.appPopup.enabled, out.appPopup.title, out.appPopup.message, out.appPopup.buttonLabel]);
+    if (before !== after || pp.showAgain === true) out.appPopup.version = String(Date.now());
+  }
+  const an2 = patch.analytics;
+  if (an2 !== undefined) {
+    if (!isObj(an2)) throw bad('analytics', 'must be an object');
+    if ('enabled' in an2) out.analytics.enabled = bool(an2.enabled, 'analytics.enabled');
+    if ('retentionDays' in an2) out.analytics.retentionDays = Math.round(num(an2.retentionDays, 'analytics.retentionDays', 7, 730));
+    if ('respectDoNotTrack' in an2) out.analytics.respectDoNotTrack = bool(an2.respectDoNotTrack, 'analytics.respectDoNotTrack');
+  }
   return out;
 }
 
@@ -202,6 +267,8 @@ function parseStored(raw: string): SiteSettings {
   const out = applySettingsPatch(DEFAULT_SETTINGS, doc);
   const v = isObj(doc) && isObj(doc.announcement) ? doc.announcement.version : undefined;
   if (typeof v === 'string' && /^\d{1,20}$/.test(v)) out.announcement.version = v;
+  const pv = isObj(doc) && isObj(doc.appPopup) ? doc.appPopup.version : undefined;
+  if (typeof pv === 'string' && /^\d{1,20}$/.test(pv)) out.appPopup.version = pv;
   return out;
 }
 

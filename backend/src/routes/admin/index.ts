@@ -19,6 +19,8 @@ import systemRouter from './system';
 import promotionsAdminRouter from './promotions';
 import paymentsAdminRouter from './payments';
 import pointsAdminRouter from './points';
+import trafficRouter from './traffic';
+import appReleasesRouter from './appReleases';
 
 /**
  * Everything under /api/admin. Every request is authenticated by requireAdmin
@@ -110,5 +112,7 @@ router.use('/system', systemRouter);
 router.use('/promotions', promotionsAdminRouter);
 router.use('/payments', paymentsAdminRouter);
 router.use('/points', pointsAdminRouter);
+router.use('/traffic', trafficRouter);
+router.use('/app-releases', appReleasesRouter);
 
 export default router;

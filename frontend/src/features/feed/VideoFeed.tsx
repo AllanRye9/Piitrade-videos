@@ -115,7 +115,7 @@ export default function VideoFeed({ videos, onNearEnd }: Props) {
         {videos.map((video, i) => (
           <div key={video.id} data-index={i} className="h-full w-full snap-start flex justify-center lg:py-3">
             <div className="relative h-full w-full max-w-[440px] lg:max-w-[460px]">
-              <VideoCard video={video} active={i === activeIndex} railOutside commentsPaneOpen={!!comments} onOpenDesktopComments={openDesktopComments} />
+              <VideoCard video={video} active={i === activeIndex} near={Math.abs(i - activeIndex) <= 2} railOutside commentsPaneOpen={!!comments} onOpenDesktopComments={openDesktopComments} />
             </div>
           </div>
         ))}

@@ -32,6 +32,19 @@ export interface TranscodeOptions {
   edit?: EditPlan;
   /** Font file for text overlays. */
   fontFile?: string | null;
+  /** Called with 0–100 as ffmpeg works (needs `expectedSeconds`), so the app can show real progress. */
+  onProgress?: (percent: number) => void;
+  /** Length of the finished clip in seconds — what 100% means for `onProgress`. */
+  expectedSeconds?: number;
+  /** ffmpeg is killed and the transcode fails if it makes no progress for this long (default 3 minutes). */
+  stallMs?: number;
+}
+
+/** "00:01:02.50" → 62.5 */
+function timemarkSeconds(mark: string | undefined): number | null {
+  if (!mark) return null;
+  const m = /^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/.exec(mark.trim());
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
 }
 
 /** Candidate fonts for text overlays, most likely first. `TRANSCODE_FONT_FILE` overrides. */
@@ -158,17 +171,48 @@ export function transcodeToMp4(inputPath: string, outputPath: string, options: T
         outputOptions.push(`-maxrate ${kbps}k`, `-bufsize ${kbps * 2}k`);
       }
 
+      // A transcode that stops moving (a damaged file that makes ffmpeg spin) must fail, not hang the upload forever.
+      const stallMs = options.stallMs ?? 3 * 60 * 1000;
+      let watchdog: NodeJS.Timeout | null = null;
+      const arm = () => {
+        if (watchdog) clearTimeout(watchdog);
+        watchdog = setTimeout(() => {
+          try {
+            command.kill('SIGKILL');
+          } catch {
+            /* already gone */
+          }
+          fail(new Error('ffmpeg stalled: no progress'));
+        }, stallMs);
+      };
+      const disarm = () => {
+        if (watchdog) clearTimeout(watchdog);
+        watchdog = null;
+      };
+      arm();
+
       command
         .videoCodec('libx264')
         .audioCodec('aac')
         .audioBitrate(`${FRAME_STANDARD.audioKbps}k`)
         .outputOptions(outputOptions)
         .format('mp4')
+        .on('progress', (p: { timemark?: string }) => {
+          arm();
+          const done = timemarkSeconds(p.timemark);
+          if (options.onProgress && options.expectedSeconds && done !== null) {
+            options.onProgress(Math.max(0, Math.min(100, (done / options.expectedSeconds) * 100)));
+          }
+        })
         .on('end', () => {
+          disarm();
           cleanup();
           resolve();
         })
-        .on('error', (err) => fail(err))
+        .on('error', (err) => {
+          disarm();
+          fail(err);
+        })
         .save(outputPath);
     } catch (err) {
       fail(err);

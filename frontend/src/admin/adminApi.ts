@@ -1,5 +1,7 @@
 import { API_BASE } from '../lib/config';
 import { getAdminToken, setAdminToken } from '../lib/api';
+import { ChunkError, uploadInChunks } from '../lib/chunkUpload';
+import type { ChunkIO } from '../lib/chunkUpload';
 
 // ---------- types ----------
 export type Role = 'PRIMARY' | 'SECONDARY';
@@ -209,6 +211,64 @@ export interface SiteSettings {
   rewards: { enabled: boolean; unitsPerPoint: number; minPointsPerSale: number; maxPointsPerSale: number; holdDays: number; redeemThreshold: number };
   promotions: { enabled: boolean; payWindowHours: number; allowPoints: boolean; mtn: boolean; airtel: boolean; maxOpenPerUser: number };
   app: { minVersion: string; latestVersion: string; updateUrl: string; updateMessage: string };
+  appPopup: {
+    enabled: boolean;
+    firstAfterSeconds: number;
+    repeatEveryHours: number;
+    maxTimes: number;
+    quietDaysAfterDownload: number;
+    audience: 'android' | 'mobile' | 'all';
+    title: string;
+    message: string;
+    buttonLabel: string;
+    version: string;
+    /** Write-only: set true when saving to show the pop-up again to everyone who closed it. */
+    showAgain?: boolean;
+  };
+  analytics: { enabled: boolean; retentionDays: number; respectDoNotTrack: boolean };
+}
+
+export interface AppReleaseRecord {
+  id: string;
+  version: string;
+  notes: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+  published: boolean;
+  isLatest: boolean;
+  mandatory: boolean;
+  downloads: number;
+  uploadedBy: string;
+  createdAt: string;
+  downloadUrl: string;
+}
+
+export interface TrafficReport {
+  days: number;
+  totals: { visitors: number; newVisitors: number; returningVisitors: number; visits: number; pageviews: number; pagesPerVisit: number; avgVisitSeconds: number; bounceRate: number; previous: { visitors: number; visits: number; pageviews: number } };
+  live: { last5Minutes: number; last24Hours: number };
+  series: Array<{ day: string; visitors: number; pageviews: number }>;
+  pages: Array<{ path: string; views: number; visitors: number; avgSeconds: number }>;
+  referrers: Array<{ name: string; visits: number }>;
+  devices: Array<{ name: string; visitors: number }>;
+  systems: Array<{ name: string; visitors: number }>;
+  browsers: Array<{ name: string; visitors: number }>;
+  countries: Array<{ name: string; visitors: number }>;
+  actions: Array<{ type: string; events: number; visitors: number }>;
+  topVideos: Array<{ id: string; title: string; views: number; visitors: number }>;
+  funnel: { visitors: number; watched: number; engaged: number; signedUp: number; uploaded: number };
+}
+
+export interface SiteImpact {
+  name: string;
+  pins: number;
+  clicks: number;
+  conversions: number;
+  saved: number;
+  applications: number;
+  payments: number;
+  payouts: number;
 }
 export interface SettingsRecord {
   settings: SiteSettings;
@@ -330,6 +390,60 @@ async function req<T>(method: string, path: string, body?: unknown, query?: Quer
   if (res.status === 204) return undefined as T;
   return res.json();
 }
+
+/** Resumable upload for admins (APK files): talks to /api/admin/app-releases/uploads with the admin token. */
+const adminChunkIO: ChunkIO = {
+  start: (fileName, size, kind) => req('POST', '/api/admin/app-releases/uploads', { fileName, size, kind }),
+  status: async (uploadId) => {
+    try {
+      return await req<{ received: number[]; chunkSize: number; totalChunks: number; size: number }>('GET', `/api/admin/app-releases/uploads/${uploadId}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'failed';
+      throw new ChunkError(msg, !/no longer available|not found/i.test(msg) && /network|fetch|failed to/i.test(msg), /no longer available|not found/i.test(msg) ? 'UPLOAD_NOT_FOUND' : undefined);
+    }
+  },
+  put: (uploadId, index, piece, onBytes) =>
+    new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', `${API_BASE}/api/admin/app-releases/uploads/${uploadId}/chunks/${index}`);
+      const token = getAdminToken();
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      let stall: ReturnType<typeof setTimeout> | null = null;
+      const arm = () => {
+        if (stall) clearTimeout(stall);
+        stall = setTimeout(() => xhr.abort(), 45_000);
+      };
+      const disarm = () => {
+        if (stall) clearTimeout(stall);
+      };
+      arm();
+      xhr.upload.onprogress = (e) => {
+        arm();
+        if (e.lengthComputable) onBytes(e.loaded);
+      };
+      xhr.onload = () => {
+        disarm();
+        if (xhr.status >= 200 && xhr.status < 300) return resolve();
+        let body: any = null;
+        try {
+          body = JSON.parse(xhr.responseText);
+        } catch {
+          /* not JSON */
+        }
+        reject(new ChunkError(body?.error || `Upload failed (${xhr.status})`, xhr.status === 408 || xhr.status === 429 || xhr.status >= 500 || body?.code === 'CHUNK_INTERRUPTED', body?.code));
+      };
+      xhr.onerror = () => {
+        disarm();
+        reject(new ChunkError('Network error — retrying', true));
+      };
+      xhr.onabort = () => {
+        disarm();
+        reject(new ChunkError('The connection stalled — retrying', true));
+      };
+      xhr.send(piece);
+    }),
+};
 
 const get = <T,>(path: string, query?: Query) => req<T>('GET', path, undefined, query);
 const post = <T,>(path: string, body?: unknown) => req<T>('POST', path, body ?? {});
@@ -585,6 +699,21 @@ export const adminApi = {
   rotateSiteSecret: (id: string) => post<{ postbackSecret: string }>(`/api/admin/sites/${id}/rotate-secret`),
   testSite: (id: string) => post<SiteTestResult>(`/api/admin/sites/${id}/test`),
   deleteSite: (id: string) => del(`/api/admin/sites/${id}`),
+  siteImpact: (id: string) => get<SiteImpact>(`/api/admin/sites/${id}/impact`),
+
+  // mobile app releases (APK)
+  listAppReleases: () => get<{ releases: AppReleaseRecord[]; maxMb: number }>('/api/admin/app-releases'),
+  createAppRelease: (body: { uploadId: string; version: string; notes?: string; mandatory?: boolean; publish?: boolean; makeLatest?: boolean }) =>
+    post<{ release: AppReleaseRecord }>('/api/admin/app-releases', body),
+  updateAppRelease: (id: string, body: Partial<{ notes: string; mandatory: boolean; published: boolean; isLatest: boolean }>) =>
+    patch<{ release: AppReleaseRecord }>(`/api/admin/app-releases/${id}`, body),
+  deleteAppRelease: (id: string) => del(`/api/admin/app-releases/${id}`),
+  /** Resumable APK upload: same pieces-and-resume method as video uploads. Resolves with the upload id to finish with. */
+  uploadApk: (file: File, onProgress: (pct: number) => void) =>
+    uploadInChunks(file, adminChunkIO, { kind: 'apk', onBytes: (sent, total) => onProgress(Math.min(100, Math.floor((sent / total) * 100))) }),
+
+  // visitors & behaviour
+  getTraffic: (days: number) => get<TrafficReport>('/api/admin/traffic', { days }),
   listPartnerApplications: (status?: string) => get<{ applications: PartnerApplicationRecord[] }>('/api/admin/partner-applications', { status }),
   recheckPartnerApplication: (id: string) => post<SiteTestResult>(`/api/admin/partner-applications/${id}/recheck`),
   approvePartnerApplication: (id: string, unitsPerPoint: number, reviewNote?: string) =>

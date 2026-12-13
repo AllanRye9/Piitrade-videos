@@ -5,11 +5,13 @@ import type { ProductPin, SiteInfo } from '../../lib/types';
 import { isUploadBusy, startUpload } from './uploadManager';
 import { useAudioSync } from './useAudioSync';
 import type { AudioPreview } from './useAudioSync';
-import { MAX_VIDEO_SECONDS, PIITRADE_PATHS, piitradeUrl } from '../../lib/config';
+import { MAX_UPLOAD_BYTES, MAX_VIDEO_SECONDS, PIITRADE_PATHS, piitradeUrl } from '../../lib/config';
+// The cutter (Mediabunny) is large and only needed for a long or unplayable video, so it loads on first use, not with the dialog.
+const loadCutter = () => import('../../lib/deviceCut');
 import { storedSize } from '../../lib/frameStandard';
 import VideoTrimmer from './VideoTrimmer';
 import VideoEditor from './VideoEditor';
-import { buildEditsPayload, defaultEdit, describeEdit, isUnedited, outputSeconds } from './editModel';
+import { buildEditsPayload, defaultEdit, describeEdit, isUnedited, outputSeconds, rebaseEdit } from './editModel';
 import type { EditState, Range } from './editModel';
 import AudioPanel from './AudioPanel';
 import ProductsEditor from '../products/ProductsEditor';
@@ -24,7 +26,8 @@ interface Props {
 // clip the server would accept is never sent to the trim editor.
 const LIMIT_EPSILON = 0.05;
 
-const SUPPORTED_EXTENSIONS = ['.mp4', '.mov', '.webm', '.m4v', '.3gp', '.avi', '.mkv', '.wmv', '.flv'];
+// Formats that can be read and cut on the device. AVI, WMV and FLV cannot be, so they are refused at once instead of after an upload.
+const SUPPORTED_EXTENSIONS = ['.mp4', '.mov', '.webm', '.m4v', '.3gp', '.mkv'];
 
 const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.oga', '.opus', '.flac', '.weba'];
 const MAX_AUDIO_MB = 50;
@@ -56,6 +59,10 @@ export default function UploadModal({ onClose }: Props) {
   const [checking, setChecking] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  // While the chosen section is being cut out of a long video on this device (nothing is uploaded until it is done).
+  const [cutting, setCutting] = useState<{ pct: number; stage: 'cutting' | 'shrinking' } | null>(null);
+  const cutAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => cutAbort.current?.abort(), []);
 
   // Set once we know the source is longer than MAX_VIDEO_SECONDS —
   // either measured in the browser, or reported by the server for
@@ -184,25 +191,15 @@ export default function UploadModal({ onClose }: Props) {
       return;
     }
     if (!hasSupportedExtension(f)) {
-      rejectFile('Unsupported format. Supported: MP4, MOV, WebM, M4V, 3GP, AVI, MKV, WMV, FLV.', null);
+      rejectFile('Unsupported format. Please use MP4, MOV, M4V, 3GP, WebM or MKV.', null);
       return;
     }
 
-    // Check the clip's length before uploading, using preload="metadata"
-    // on a throwaway <video> — effectively instant for a local file
-    // since it only reads the header, not the actual frames.
+    // Check the clip's length before anything is uploaded. First ask the browser (a throwaway <video> reading only the header,
+    // which also gives a preview); if it can't play the file, read the length from the file's own data instead.
     //
-    // A clip longer than MAX_VIDEO_SECONDS is NOT rejected: it opens
-    // the trim editor so the uploader can pick up to 60 seconds of it.
-    //
-    // This only works for formats the BROWSER can decode (MP4/MOV/WebM
-    // in most browsers; M4V/3GP inconsistently; AVI/MKV/WMV/FLV
-    // essentially never). The server accepts and measures all of the
-    // formats above regardless (via ffprobe) — so when the browser
-    // can't read this file's metadata, it's accepted without a local
-    // preview, and if the server then finds it too long it replies
-    // with VIDEO_TOO_LONG and its real duration, which opens the trim
-    // editor in its no-preview mode (see submit()).
+    // A clip longer than MAX_VIDEO_SECONDS is NOT rejected: it opens the trim editor, and the chosen section is cut out on this
+    // device — only that section is ever uploaded. A file whose length can't be read either way is refused with a clear message.
     const url = URL.createObjectURL(f);
     const probe = document.createElement('video');
     probe.preload = 'metadata';
@@ -217,13 +214,23 @@ export default function UploadModal({ onClose }: Props) {
     };
     probe.onerror = () => {
       URL.revokeObjectURL(url);
-      acceptFile(f, null);
+      // The browser can't play this file (MKV and some phone formats) — but its length can still be read from the file's own
+      // data, so a long one gets the trimmer (without a preview) and is cut on this device, never uploaded whole.
+      void loadCutter().then((m) => m.probeDuration(f)).catch(() => null).then((d) => {
+        if (d === null) {
+          rejectFile('This video cannot be read on your device. Please use MP4, MOV, M4V, 3GP, WebM or MKV.', null);
+          return;
+        }
+        setProbedDuration(d);
+        if (d > MAX_VIDEO_SECONDS + LIMIT_EPSILON) requireTrim(d);
+        acceptFile(f, null);
+      });
     };
     setChecking(true);
     probe.src = url;
   }
 
-  function submit() {
+  async function submit() {
     if (!file) {
       setError('Choose a video first.');
       return;
@@ -236,17 +243,54 @@ export default function UploadModal({ onClose }: Props) {
       setError('Another video is still uploading — wait for it to finish.');
       return;
     }
+    if (cutting) return;
     setError(null);
+
+    // A video longer than the limit — or a short one too big for the server — is cut (and if needed shrunk) HERE, on this
+    // device. Only the finished clip is uploaded; the long original never leaves the device.
+    let uploadFile = file;
+    let uploadTrim: Range | null = needsTrim ? null : shortWindow;
+    let uploadEdit = edit;
+    let editWindow: Range | null = clipWindow;
+    if (needsTrim || file.size > MAX_UPLOAD_BYTES) {
+      const w: Range = clipWindow ?? { start: 0, end: probedDuration ?? MAX_VIDEO_SECONDS };
+      const controller = new AbortController();
+      cutAbort.current = controller;
+      setCutting({ pct: 0, stage: 'cutting' });
+      try {
+        const cutter = await loadCutter();
+        uploadFile = await cutter.cutOnDevice(file, {
+          start: w.start,
+          end: w.end,
+          signal: controller.signal,
+          onProgress: (fraction, stage) => setCutting({ pct: Math.round(fraction * 100), stage }),
+        });
+        const made = await cutter.probeDuration(uploadFile);
+        // The new file starts at 0, so the edit tools' cuts move back by where the section began.
+        uploadEdit = rebaseEdit(edit, w.start);
+        editWindow = { start: 0, end: made ?? w.end - w.start };
+        uploadTrim = null;
+      } catch (e) {
+        setCutting(null);
+        cutAbort.current = null;
+        if ((e as { code?: string }).code === 'CANCELED' && e instanceof Error && e.name === 'CutError') return;
+        setError(e instanceof Error ? e.message : 'Could not cut this video on your device.');
+        return;
+      }
+      setCutting(null);
+      cutAbort.current = null;
+    }
+
     // Hand the file to the background upload manager and get out of the
     // way: progress shows in the floating <UploadStatus /> card.
     // Edits go as one JSON field and replace the plain trim; without edits the trim window (if any) is sent as before.
-    const edits = clipWindow && probedSize && editedByTools ? buildEditsPayload(clipWindow, edit, probedSize) : null;
+    const edits = editWindow && probedSize && editedByTools ? buildEditsPayload(editWindow, uploadEdit, probedSize) : null;
     startUpload({
-      file,
+      file: uploadFile,
       title: title || 'Untitled',
       description,
       edits,
-      trim: edits ? null : needsTrim ? trim : shortWindow,
+      trim: edits ? null : uploadTrim,
       products: pins.length ? pins.map((p) => ({ url: p.url, title: p.title.trim(), startMs: p.startMs, endMs: p.endMs })) : undefined,
       audio: audio
         ? {
@@ -500,7 +544,7 @@ export default function UploadModal({ onClose }: Props) {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".mp4,.mov,.webm,.m4v,.3gp,.avi,.mkv,.wmv,.flv,video/*"
+            accept=".mp4,.mov,.webm,.m4v,.3gp,.mkv,video/*"
             className="hidden"
             onChange={(e) => handleFile(e.target.files?.[0] || null)}
           />
@@ -590,20 +634,22 @@ export default function UploadModal({ onClose }: Props) {
             the trimmer and audio panel make the dialog scroll. */}
         <div className="sticky bottom-0 border-t border-line bg-sheet/95 px-4 py-3 backdrop-blur">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onClose} className="h-12 shrink-0 rounded-full px-5 text-sm font-bold text-fg-muted hover:bg-white/10 hover:text-white">
+            <button type="button" onClick={() => { cutAbort.current?.abort(); onClose(); }} className="h-12 shrink-0 rounded-full px-5 text-sm font-bold text-fg-muted hover:bg-white/10 hover:text-white">
               Cancel
             </button>
             <button
               type="button"
               onClick={submit}
-              disabled={!file || checking || !trimValid}
+              disabled={!file || checking || !trimValid || !!cutting}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-orange to-brand-amber text-sm font-bold text-white shadow-lg shadow-brand-orange/25 transition hover:brightness-110 disabled:bg-none disabled:bg-white/10 disabled:text-fg-faint disabled:shadow-none"
             >
               <UploadCloud size={18} />
-              {needsTrim || editedByTools || shortWindow ? `Post ${Math.round((clipLength ?? 0) * 10) / 10}s clip` : 'Post video'}
+              {cutting ? `${cutting.stage === 'shrinking' ? 'Shrinking' : 'Cutting'} your clip… ${cutting.pct}%` : needsTrim || editedByTools || shortWindow ? `Post ${Math.round((clipLength ?? 0) * 10) / 10}s clip` : 'Post video'}
             </button>
           </div>
-          <p className="mt-2 text-center text-[11px] text-fg-faint">You can keep browsing while it uploads.</p>
+          <p className="mt-2 text-center text-[11px] text-fg-faint">
+            {cutting ? 'Cutting happens on your device — only the finished clip is uploaded.' : 'You can keep browsing while it uploads.'}
+          </p>
         </div>
       </div>
       {editorOpen && previewUrl && clipWindow && sourceLength !== null && (

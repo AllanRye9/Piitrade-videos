@@ -746,3 +746,81 @@ model MomoPaymentEvent {
 
   @@index([paymentId, createdAt])
 }
+
+
+// ---------------------------------------------------------------------------
+// Mobile app releases (Admin → Mobile app): the APK files people download from the website and the in-app update prompt.
+// ---------------------------------------------------------------------------
+model AppRelease {
+  id          String   @id @default(cuid())
+  platform    String   @default("android")
+  // Dotted version people see, e.g. 1.4.0. Unique per platform.
+  version     String
+  // Shown to people next to the download ("What's new").
+  notes       String   @default("")
+  // A local filename under uploads/apps, or a full R2 public URL.
+  filename    String
+  fileName    String   @default("")
+  size        Int      @default(0)
+  sha256      String   @default("")
+  // Only a published release can be downloaded. At most one published release is the "latest" people are sent to.
+  published   Boolean  @default(false)
+  isLatest    Boolean  @default(false)
+  // Tells apps below this release they must update (also lifts the minimum version in the app settings).
+  mandatory   Boolean  @default(false)
+  downloads   Int      @default(0)
+  uploadedBy  String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@unique([platform, version])
+  @@index([platform, isLatest])
+}
+
+// ---------------------------------------------------------------------------
+// Visitors and their behaviour (Admin → Visitors). No IP address is ever stored.
+// ---------------------------------------------------------------------------
+
+// One row per browser/device (a random id kept in the visitor's own storage): lets the admin tell new from returning.
+model Visitor {
+  id         String   @id
+  firstSeen  DateTime @default(now())
+  lastSeen   DateTime @default(now())
+  visits     Int      @default(1)
+  pageviews  Int      @default(0)
+  country    String   @default("")
+  device     String   @default("")
+  os         String   @default("")
+  browser    String   @default("")
+  // Where the very first visit came from (a host name, or "direct"), and the page it landed on.
+  firstRef   String   @default("")
+  firstPath  String   @default("")
+
+  @@index([firstSeen])
+  @@index([lastSeen])
+}
+
+// What visitors did, one row per action. Old rows are deleted after the retention period set in the admin settings.
+// type: pageview | leave | video_view | like | comment | share | follow | search | upload_start | upload_done |
+//       signin_open | signup | app_popup_shown | app_popup_dismiss | app_download | outbound
+model VisitEvent {
+  id        String   @id @default(cuid())
+  visitorId String
+  // One visit: a browser tab's activity with gaps shorter than 30 minutes.
+  visitId   String
+  type      String
+  path      String   @default("")
+  videoId   String?
+  // Referrer host for pageviews that start a visit; active seconds for "leave"; otherwise empty.
+  ref       String   @default("")
+  seconds   Int      @default(0)
+  country   String   @default("")
+  device    String   @default("")
+  os        String   @default("")
+  browser   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([visitorId, createdAt])
+  @@index([visitId])
+}
