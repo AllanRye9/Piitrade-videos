@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, WebMOutputFormat, canEncodeVideo } from 'mediabunny';
+import { BlobSource, BufferTarget, Conversion, Input, MATROSKA, MP4, Mp4OutputFormat, Output, QTFF, WEBM, WebMOutputFormat, canEncodeVideo } from 'mediabunny';
 import { MAX_UPLOAD_BYTES, MAX_VIDEO_SECONDS } from './config';
 
 /**
@@ -59,7 +59,7 @@ export function planCut(input: { fileBytes: number; duration: number; start: num
 }
 
 async function openInput(blob: Blob): Promise<Input> {
-  return new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+  return new Input({ source: new BlobSource(blob), formats: [MP4, QTFF, MATROSKA, WEBM] });
 }
 
 /** Length in seconds, read from the file's own data (no playback needed), or null if the format can't be read. */

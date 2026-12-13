@@ -4,13 +4,12 @@ import react from '@vitejs/plugin-react';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
-  // Transpile down to a target that still covers older-but-common
-  // mobile browsers (e.g. Safari on a few-year-old iPhone) instead of
-  // Vite's default "evergreen only" esnext-ish target, so the app
-  // doesn't ship syntax that silently fails to parse on them.
+  // Mediabunny requires BigInt literals, so target ES2020/Safari 14 or newer.
   build: {
-    target: ['es2018', 'safari12'],
+    target: ['es2020', 'safari14'],
     reportCompressedSize: false,
+    // Mediabunny is loaded only for video probing/cutting; its supported input parsers make that opt-in chunk ~533 kB.
+    chunkSizeWarningLimit: 550,
     rollupOptions: {
       output: {
         // React and the router change rarely, so they get their own long-cached file instead of being re-downloaded
