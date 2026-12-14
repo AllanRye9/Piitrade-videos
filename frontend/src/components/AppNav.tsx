@@ -107,7 +107,7 @@ export function SideNav({ onUploadClick, onNotificationsClick, unreadCount }: Na
       <button
         type="button"
         onClick={onUploadClick}
-        className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full bg-brand-orange text-[15px] font-bold text-white hover:brightness-110"
+        className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full bg-brand-orange text-[15px] font-bold text-canvas hover:brightness-110"
       >
         <Plus size={20} strokeWidth={2.6} /> Upload video
       </button>

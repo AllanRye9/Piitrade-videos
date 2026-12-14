@@ -1,0 +1,17 @@
+# Piitrade Videos
+
+> Piitrade Videos helps people discover products through short videos and find
+> related listings on Piitrade.
+
+## Site
+
+- [Home](https://videos.piitrade.com/)
+- [Discover videos](https://videos.piitrade.com/discover)
+- [Public video feed API](https://videos.piitrade.com/api/videos)
+- [Video sitemap](https://videos.piitrade.com/sitemap.xml)
+
+## Policies
+
+- [Terms of service](https://videos.piitrade.com/legal/terms)
+- [Privacy policy](https://videos.piitrade.com/legal/privacy)
+- [Copyright and DMCA](https://videos.piitrade.com/legal/dmca)

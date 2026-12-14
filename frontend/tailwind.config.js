@@ -23,7 +23,7 @@ export default {
         fg: {
           DEFAULT: '#FBF6F0',
           muted: 'rgba(251,246,240,0.66)',
-          faint: 'rgba(251,246,240,0.44)',
+          faint: 'rgba(251,246,240,0.62)',
         },
         line: 'rgba(255,240,225,0.10)',
         like: '#FF3B5C',

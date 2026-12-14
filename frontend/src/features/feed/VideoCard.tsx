@@ -610,8 +610,8 @@ export default function VideoCard({ video, active, near = true, railOutside = fa
         {poster && <img src={poster} alt="" aria-hidden="true" className="media-backdrop" loading={near ? undefined : 'lazy'} decoding="async" />}
         <video
           ref={videoRef}
-          src={near ? mediaUrl(video.url) : undefined}
-          preload={active ? 'auto' : 'metadata'}
+          src={active ? mediaUrl(video.url) : undefined}
+          preload={active ? 'metadata' : 'none'}
           poster={poster}
           loop
           muted={muted}
@@ -838,7 +838,7 @@ export default function VideoCard({ video, active, near = true, railOutside = fa
         {/* One-time hint, shown ABOVE the rail rather than beside it so it never lands on the caption. */}
         {active && showSearchHint && (
           <span
-            className="absolute bottom-full right-0 mb-3 bg-black/75 text-white text-xs font-semibold rounded-full px-3 py-1.5 whitespace-nowrap animate-pulse pointer-events-none"
+            className="absolute bottom-full right-0 mb-3 bg-black/75 text-white text-xs font-semibold rounded-full px-3 py-1.5 whitespace-nowrap pointer-events-none"
             aria-hidden="true"
           >
             Tap Find to see it on Piitrade

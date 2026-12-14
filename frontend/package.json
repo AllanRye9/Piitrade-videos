@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run src && npm run test:logic",
-    "test:logic": "node --experimental-strip-types --test test/productLogic.test.mjs test/productChips.test.mjs test/apiBase.test.mjs"
+    "test:logic": "node --experimental-strip-types --test test/productLogic.test.mjs test/productChips.test.mjs test/apiBase.test.mjs test/standards.test.mjs",
+    "lighthouse:ci": "lhci autorun"
   },
   "dependencies": {
     "lucide-react": "^1.42.0",
@@ -19,6 +20,7 @@
     "react-router-dom": "^6.27.0"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.17.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@types/node": "^20.14.0",

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "@context": "https://agenticresourcediscovery.org/context/v1",
+      "identifier": "urn:air:piitrade.com:videos-feed:api",
+      "displayName": "Piitrade Videos Feed API",
+      "type": "application/json",
+      "url": "https://videos.piitrade.com/api/videos",
+      "description": "Public read-only API for browsing recent videos that showcase products and marketplace listings.",
+      "representativeQueries": [
+        "Find recent videos showing products available on Piitrade",
+        "Browse short videos about products and marketplace listings"
+      ],
+      "tags": ["videos", "product discovery", "marketplace"]
+    }
+  ]
+}
