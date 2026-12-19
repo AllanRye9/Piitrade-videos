@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
+import { randomUUID as uuid } from 'crypto';
 import path from 'path';
 import fs from 'fs';
-import { v4 as uuid } from 'uuid';
 import { prisma } from '../db';
 import { uploadVideoWithAudio } from '../middleware/upload';
 import { extractPoster, getVideoDuration } from '../lib/video/thumbnail';

@@ -12,7 +12,7 @@
  * verified the app plays everything from R2.
  */
 import path from 'path';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { prisma } from '../src/db';
 import { isR2Configured, r2PublicUrl, uploadToR2, Folder } from '../src/lib/core/r2';
 

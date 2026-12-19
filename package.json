@@ -13,8 +13,5 @@
     "test:worker": "npm --prefix worker test",
     "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck && npm --prefix mobile run typecheck",
     "check": "npm run typecheck && npm test"
-  },
-  "dependencies": {
-    "uuid": "^14.0.3"
   }
 }
