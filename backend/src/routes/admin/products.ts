@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { prisma } from '../../db';
 import { AuthedRequest, requirePermission } from '../../middleware/requireAdmin';
 import { uploadImage } from '../../middleware/upload';

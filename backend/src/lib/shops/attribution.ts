@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { resolveSecret } from '../core/secrets';
 
 /** Query params that identify a visit rather than a page — dropped when comparing product URLs. */
 const TRACKING_PARAMS = /^(utm_[a-z]+|pv_click|fbclid|gclid|ref)$/i;
@@ -36,7 +37,7 @@ export function newClickToken(): string {
   return crypto.randomBytes(18).toString('base64url');
 }
 
-const SALT = () => process.env.ATTRIBUTION_SALT || process.env.JWT_SECRET || 'dev-attribution-salt';
+const SALT = () => resolveSecret('ATTRIBUTION_SALT', process.env.ATTRIBUTION_SALT || process.env.JWT_SECRET, 'dev-attribution-salt');
 
 /** One-way, salted identifier — stored instead of raw session ids / IP addresses. */
 export function hashId(value: string): string {

@@ -9,7 +9,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # local tools only; the default password below must never be reachable from outside
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U piitrade"]
       interval: 5s
@@ -26,7 +26,9 @@ services:
       DATABASE_URL: postgresql://piitradeuser:piitradepassword@postgres:5432/piitrade
       PORT: 4000
       UPLOAD_DIR: /app/uploads
-      # Set these to real secrets before deploying publicly.
+      # Development defaults. For a public deployment set JWT_SECRET (16+ random characters) and ADMIN_SETUP_CODE,
+      # and NODE_ENV=production: outside development a missing or placeholder secret is replaced by a random one.
+      NODE_ENV: ${NODE_ENV:-development}
       JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
       ADMIN_SETUP_CODE: ${ADMIN_SETUP_CODE:-}
       # In-video visual search: AI identify + marketplace lookup. Both

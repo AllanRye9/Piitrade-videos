@@ -50,6 +50,12 @@ export default function SavedItemsPanel({ onClose }: Props) {
         // Keep the saved link usable if the attribution endpoint is unavailable.
       }
     }
+    // Only ever navigate to a web address: a javascript: or data: link would run inside this origin.
+    if (!/^https?:\/\//i.test(destination)) {
+      popup.close();
+      setError('This saved link cannot be opened.');
+      return;
+    }
     popup.location.replace(destination);
   }
 

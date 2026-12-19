@@ -45,8 +45,9 @@ router.get('/holders', view, async (req: AuthedRequest, res: Response) => {
   let sessionIds: string[] | undefined;
   if (q) {
     const ps = await prisma.sessionProfile.findMany({ where: { handle: { contains: q, mode: 'insensitive' } }, select: { sessionId: true }, take: 100 });
-    sessionIds = ps.map((p: any) => p.sessionId);
-    if (!sessionIds.length) { res.json({ holders: [] }); return; }
+    const ids: string[] = ps.map((p: any) => p.sessionId);
+    if (!ids.length) { res.json({ holders: [] }); return; }
+    sessionIds = ids;
   }
   const rows: any = await prisma.pointEntry.groupBy({
     by: ['sessionId'],

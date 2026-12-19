@@ -1,6 +1,6 @@
 # GLOBAL_POSITIONING.md — implementation status
 
-**Read this first.** The positioning doc lists a "foundation that already exists" (site registry, `searchSites`, `resolveVideoLink`, `siteUrls.ts`, `seo.ts`, `feedRank.ts`, Admin → Sites, a per-video product link). **None of that was in the codebase provided**, which had one hard-wired marketplace and no product links. The minimum needed foundation was built here (below) rather than the doc's full version.
+**Read this first.** The positioning doc lists a "foundation that already exists" (site registry, `searchSites`, `resolveVideoLink`, `siteUrls.ts`, `seo.ts`, `feedRank.ts` (`withClickParams` in `lib/shops/sites.ts` and `lib/shops/embedPages.ts` now play the roles of `siteUrls.ts` and `seo.ts`), Admin → Sites, a per-video product link). **None of that was in the codebase provided**, which had one hard-wired marketplace and no product links. The minimum needed foundation was built here (below) rather than the doc's full version.
 
 ## Foundation built (not in the provided code)
 | Item | Built as |
@@ -8,7 +8,7 @@
 | Site registry + Admin → Shops | `Site` model, `lib/shops/sites.ts`, `routes/admin/sites.ts`, `ShopsPage` (name, website host, currency/country, order value per point, postback secret, active, **Test connection**) |
 | Domain restriction for links | `hostMatchesSite` / `validateProducts` — links must be on an active shop's host |
 | UTM + click token | `withClickParams` (`utm_*` and `pv_click`) |
-| Trending ranking | `lib/feed/feedRank.ts` (the codebase only had a raw-SQL trending; there is no "For you" feed or location boost) |
+| Trending ranking | `lib/feed/feedRank.ts` (shared trending score with a location boost). A per-viewer **For You** feed was added in December 2026 (`lib/feed/personalization.ts`, docs/PERSONALIZATION.md) |
 | Server-rendered permalink + SEO | `/v/:id` with Open Graph, Twitter player, oEmbed discovery and `VideoObject` JSON-LD (`lib/shops/embedPages.ts`) |
 | Multi-site parallel search (`searchSites`) | **Built** (`backend/src/lib/search/searchSites.ts`). Typed search, visual search and AI product suggestions query every active shop that has a listing API, in parallel with a per-shop time budget; a failing shop is reported (`shops.failed`) and skipped, results are interleaved shop by shop and tagged with `shop`, and the apps name the shop on each result when more than one answered. With no shop registered it falls back to the single `MARKETPLACE_API` marketplace as before. A shop's own `url` is honoured only on its registered host. The "See all results" link still opens piitrade.com. Search endpoints are rate limited per session (30/min), the shop list is cached for 15 s (and dropped when Admin → Shops changes), and a shop's result ids are namespaced (`<shopId>:<id>`) so two shops with the same listing id can't collide. |
 
@@ -72,3 +72,12 @@ Web: `tsc -b` clean, production build succeeds, pure logic (`npm run test:logic`
 
 ## Feature 5 — Points, paid product promotion and mobile-money payments: done
 Migration `20250124000000_points_and_promotions`. Points ledger (`PointEntry`: earn / spend / refund / reversal / adjust, hold period, never edited), promotion packages and applications with a follow-up trail (`PromotionApplication`, `PromotionEvent`), MTN MoMo and Airtel Money collections with a full event log (`MomoPayment`, `MomoPaymentEvent`), background jobs (release held points, poll waiting payments, finish/lapse promotions, reminders), applicant API (`/api/points`, `/api/promotions`), provider callbacks (`/api/payments/callback/*`), admin APIs and pages (Promotions, Payments, Points), mobile Points and "Promote a product" sheets, promoted products first in search. Tests: backend 289 (77 new, with an in-memory database that enforces unique constraints and rolls transactions back); migration run against real PostgreSQL 16 and compared column-by-column with the Prisma schema. **Not yet done:** live calls to MTN/Airtel (needs your credentials; the adapters follow their public documentation and must be run against each provider's sandbox before going live).
+
+## December 2026 additions
+| Item | Status |
+|---|---|
+| For You feed (`GET /api/videos/for-you`), taste profile, watch-time learning, "Not interested", "Reset recommendations" | Built (web + API). Mobile: not built |
+| Watch page `/watch/:id`, new Discover page | Built (web). Mobile has its own `PageHost` |
+| LCP work, request timeout, stale-response guard, ErrorBoundary, service-worker fix, graceful shutdown | Built |
+| Dead code and stale duplicates | Removed (see CHANGES.md) |
+| Migrations `20261218000000_personalization`, `20261219000000_not_interested` | Written; not run against a live database here |

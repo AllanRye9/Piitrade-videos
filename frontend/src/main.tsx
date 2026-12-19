@@ -4,6 +4,10 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { useEffect } from 'react';
 import './styles/index.css';
 import VisitTracker from './components/VisitTracker';
+import ErrorBoundary from './components/ErrorBoundary';
+// The home feed is the page Lighthouse (and most visitors) land on, so it is bundled with the entry instead of lazy-loaded:
+// a lazy App chunk adds a full extra network round trip (entry -> App chunk -> its imports) before the first poster can paint.
+import App from './App';
 
 const SITE_TITLE = 'Piitrade Videos — Discover Products Through Video';
 const SITE_DESCRIPTION = 'Discover short videos from the Piitrade marketplace, see products in action, and find listings on piitrade.com.';
@@ -31,7 +35,7 @@ function RouteSeo() {
       path === '/profile' || path === '/reset-password' || path.startsWith('/const/admin') || path.startsWith('/admin') ? null :
       route?.[1] === 'u' ? [`Videos by @${decodedSegment(2)} | Piitrade Videos`, `Watch videos shared by @${decodedSegment(2)} on Piitrade Videos.`] :
       route?.[1] === 'tag' ? [`Videos tagged #${decodedSegment(2)} | Piitrade Videos`, `Discover Piitrade Videos tagged ${decodedSegment(2)}.`] :
-      path.startsWith('/v/') ? ['Watch a video | Piitrade Videos', SITE_DESCRIPTION] :
+      path.startsWith('/v/') || path.startsWith('/watch/') ? ['Watch a video | Piitrade Videos', SITE_DESCRIPTION] :
       [SITE_TITLE, SITE_DESCRIPTION];
 
     document.title = page?.[0] ?? 'Piitrade Videos';
@@ -75,10 +79,10 @@ function RouteSeo() {
   return null;
 }
 
-const App = lazy(() => import('./App'));
 const ProfilePage = lazy(() => import('./features/account/ProfilePage'));
 const AccountPage = lazy(() => import('./features/account/AccountPage'));
-const DiscoverPage = lazy(() => import('./features/feed/DiscoverPage'));
+const DiscoverPage = lazy(() => import('./features/discover/DiscoverPage').then((m) => ({ default: m.DiscoverRoute })));
+const WatchRoute = lazy(() => import('./features/feed/WatchRoute'));
 const VideoPermalinkPage = lazy(() => import('./features/feed/VideoPermalinkPage'));
 const HashtagPage = lazy(() => import('./features/feed/HashtagPage'));
 const AuthGate = lazy(() => import('./features/account/AuthGate'));
@@ -107,6 +111,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <RouteSeo />
       <VisitTracker />
+      <ErrorBoundary>
       <Suspense fallback={<div className="min-h-dvh bg-canvas" role="status" aria-label="Loading page" />}>
         <Routes>
           {/* Admin dashboard. Owns its own auth provider, so the consumer app
@@ -125,6 +130,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               anyone with the link can watch without an account; liking and
               commenting still need one, and the page says so. */}
           <Route path="/v/:id" element={<VideoPermalinkPage />} />
+          {/* Full watch page: video, action rail, comments and related videos. Opened from the Discover grid. */}
+          <Route path="/watch/:videoId" element={<WatchRoute />} />
           {/* Partner onboarding — public: a shop applies with its listing API and checks the result here. */}
           <Route path="/partners" element={<PartnersPage />} />
           <Route path="/legal/terms" element={<TermsPage />} />
@@ -141,6 +148,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </Routes>
         <SignInDialog />
       </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   </React.StrictMode>
 );

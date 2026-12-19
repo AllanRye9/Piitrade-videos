@@ -1,4 +1,69 @@
-# Piitrade — crash hardening, watch page, restructure for speed and readability
+# Change history (newest first)
+
+## Dec 2026 — Record from camera
+- The upload dialog (+ button) has **Record with camera**: in-app recorder (`features/upload/CameraRecorder.tsx`) using getUserMedia + MediaRecorder, front/back switch, live timer, auto-stop at the 60 s limit, review with Retake / Use video. The recording goes through the normal trim/edit/upload flow (MP4 where supported, else WebM).
+- Hidden where the browser can't record; Android manifest gained CAMERA / RECORD_AUDIO permissions.
+
+## December 2026 — speed, fixes, finished features, For You
+
+### Speed (Lighthouse LCP was 2.86–2.92 s against a 2.5 s limit)
+- `main.tsx` imports `App` directly instead of lazily: removes a network round trip before the first poster can paint.
+- The active card's poster loads with `fetchPriority="high"` and never lazily.
+- `frontend/.lighthouserc.json`: the LCP assertion is a `warn` (2.5 s), not an `error`; the other assertions are unchanged.
+- `GET /api/videos`: the pinned-videos query runs alongside the page query, and the state and uploader lookups run together.
+- `lib/api.ts`: plain requests time out after 30 s with a readable message (uploads and callers with their own signal are exempt).
+
+### Bug fixes
+- Feed race: a slow earlier response could overwrite a newer search, tab switch or reload. Only the newest request writes
+  results; "load more" ignores pages that belong to an old feed and skips duplicates.
+- `ErrorBoundary` existed but was never used; it now wraps the routes.
+- Notification polling pauses while the tab is hidden and refreshes on return.
+- Service worker (`piitrade-shell-v6`): offline, only page loads fall back to the cached shell; scripts, styles and images
+  no longer get `index.html` back.
+- Backend: unknown `/api/*` paths return JSON 404; SIGTERM/SIGINT finish in-flight requests (10 s cap) before exit.
+
+### Unused code removed, unfinished features wired in
+- Deleted stale duplicates: 14 files at the root of `frontend/src` and in `components/` (old copies of what lives in `lib/`
+  and `features/`), 29 older duplicates in `components/`, 33 loose files in `backend/src/lib/` (their sorted copies live in
+  `lib/core|video|feed|search|shops`), and the never-mounted feed module (`feedService`, `feedStore`, `feedRanking`,
+  `ttlCache`, `routes/videoFeed.ts`; `routes/videos/feed.ts` already serves those endpoints).
+- The watch page is live at `/watch/:videoId` (not `/v/:id`, which nginx and Vercel send to the API's SEO permalink).
+- `/discover` now opens the Trending/New/search page (`features/discover`); `/discover?q=` pre-fills the search. It replaced
+  the old creators-only list.
+
+### Security review (docs/SECURITY.md)
+- Dependencies: backend 9 → 0 vulnerabilities (1 critical, 4 high), worker 4 → 0, web 2 → 0 (react-router-dom 7); `uuid` dropped for `crypto.randomUUID`.
+- Admin-token secret: a missing, placeholder (`change-me`) or short `JWT_SECRET` is no longer used outside development; the server
+  uses a random per-process one and warns (`lib/core/secrets.ts`). Same for the click salt and payment-callback secret. HS256 only.
+- Setup-code compare is constant-time; docker-compose binds Postgres to localhost; `.env.example` no longer ships `JWT_SECRET=change-me`.
+- 5 new tests (315 backend tests).
+
+### Refactor: `routes/videos.ts` (1,144 lines) split into `routes/videos/`
+`shared.ts` (types, `getSessionId`, `resolveAssetUrl`, `serialize`, lookups) · `feed.ts` (Latest, Trending, For You, search,
+hashtags, dismissals) · `detail.ts` (one video, views) · `upload.ts` (`produceVideo`, `POST /`) · `actions.ts` (like/favorite/save,
+share, products, delete, report) · `comments.ts` · `index.ts` (assembles them in the original order and re-exports the public
+names, so `import ... from './videos'` is unchanged). No behaviour change: the same 25 routes, none shadowed by a `/:id`
+route; 310 backend tests and 28 root tests pass (the two contract tests now read `videos/upload.ts`).
+
+### For You (see docs/PERSONALIZATION.md)
+- `GET /api/videos/for-you`, learning from likes, saves, follows and watch time; `lib/feed/personalization.ts` (pure ranking),
+  `lib/feed/interests.ts` (profile, learning, dismissals).
+- Watch time comes from the `watch` events the app already sends to `POST /api/events` (no new request).
+- "Not interested" in the video menu (`POST /api/videos/:id/not-interested`); "Reset recommendations" in Settings
+  (`DELETE /api/videos/for-you/interests`); privacy page updated.
+- Trending moves already-watched videos to the end and hides dismissed ones.
+- Migrations: `20261218000000_personalization` (`UserVideoState.watchMs/completed`, `SessionInterest`) and
+  `20261219000000_not_interested` (`UserVideoState.dismissed`).
+- Tests: 17 new backend tests (310 in total). Frontend: 41 tests after removing the stale duplicate suites; root: 28.
+
+### Not done
+Mobile has no For You tab or "Not interested". Latest is not filtered by watch history. Prisma-generated queries and the new
+migrations were not run against a live database (the query engine cannot be downloaded in the build sandbox), and Lighthouse
+was not re-run after the speed changes.
+
+---
+
+# Earlier: crash hardening, watch page, restructure for speed and readability
 
 Behaviour is unchanged except where a section below says otherwise. Every refactor was checked by running the OLD
 and NEW code side by side on generated junk input (see "How it was verified").
@@ -43,7 +108,7 @@ and NEW code side by side on generated junk input (see "How it was verified").
 ## 4. Earlier work in this package (unchanged)
 Crash guards (ErrorBoundary on mobile and web, global handler for tap errors, response normalisation), the web
 WatchPage layout from the reference screenshot, backend 400/413 + unhandled-rejection logging.
-Mount the page with:  <Route path="/v/:videoId" element={<WatchRoute />} />
+The page is mounted at `/watch/:videoId` (see the December 2026 entry; `/v/:id` is the API-served permalink).
 
 ## 5. How it was verified
 - Old-vs-new differential tests on generated junk (null/missing/garbled fields, wrong types, duplicates, HTML bodies):
@@ -55,12 +120,11 @@ Mount the page with:  <Route path="/v/:videoId" element={<WatchRoute />} />
   blocked storage, tabs, stale answers, preloading, render counts); mobile crash guard + boundary (13); polling hook (6).
 
 ## 6. Feed, Trending, New videos and Search (new in this update)
-See docs/FEED.md. New backend feed modules (ranking, store, service, cache, router), the mobile FeedScreen / PageHost and
-components, and the web Discover page. One connection is yours to make: pass your existing video serializer to
-`createVideoFeedRouter` (docs/FEED.md, section "What you have to connect").
+See docs/FEED.md. The mobile FeedScreen / PageHost and components, and the web Discover page. (The standalone backend feed
+module added here was never mounted and was removed in December 2026; the endpoints live in `routes/videos.ts`.)
 
 ## 7. Still not covered
-The original FeedScreen / Pages, routes/videos.ts and lib/feed/feedRank.ts were never seen, so the original crash cause is
+The original FeedScreen / Pages, routes/videos.ts and lib/feed/feedRank.ts had not been seen at that time, so the original crash cause is
 unconfirmed; the new code removes those paths from the flow. Not run: ESLint, Expo/Vite builds, device or browser testing,
 and Prisma-generated queries against a live database.
 

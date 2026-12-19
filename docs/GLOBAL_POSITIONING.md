@@ -8,13 +8,13 @@ Piitrade Videos does not compete with TikTok on entertainment. It is the **open 
 
 | Asset | Where |
 |---|---|
-| Multi-site registry (name, API type, link templates, country, currency) | `backend/src/lib/shops/sites.ts`, `siteUrls.ts`, Admin → Sites |
+| Multi-site registry (name, API type, link templates, country, currency) | `backend/src/lib/shops/sites.ts`, Admin → Sites |
 | Parallel multi-site product search, one failing site isolated | `backend/src/lib/search/marketplace.ts` (`searchSites`) |
 | In-video visual search (crop → AI identify → catalog lookup) | `backend/src/routes/visualSearch.ts` |
 | Product link per video, restricted to connected-site domains | `resolveVideoLink` in `lib/shops/sites.ts` |
-| UTM attribution on outbound links | `UTM_SOURCE` in `siteUrls.ts` |
-| Video SEO: JSON-LD, video sitemap, crawler meta injection | `backend/src/lib/seo.ts`, `routes/seo.ts` |
-| Ranked "For you" feed with location boost | `backend/src/lib/feed/feedRank.ts` |
+| UTM attribution on outbound links | `withClickParams` in `backend/src/lib/shops/sites.ts` |
+| Video SEO: JSON-LD, video sitemap, crawler meta injection | `backend/src/lib/shops/embedPages.ts`, `routes/public.ts` |
+| Ranked feeds with location boost; per-viewer "For You" | `backend/src/lib/feed/feedRank.ts`, `personalization.ts` |
 
 ### What is missing
 
@@ -77,7 +77,7 @@ Site         + unitsPerPoint, + postbackSecret  (commissionPct is deprecated)
 - **Plugins:** thin Shopify and WooCommerce plugins that expose the listing contract, so a shop can be listed without custom integration work.
 
 ### Build notes
-- Reuse the permalink and SEO route machinery in `routes/seo.ts` for server-rendered embed pages.
+- Reuse the permalink and SEO route machinery in `routes/public.ts` for server-rendered embed pages.
 - Per-site allow-list for embedding the player (default open for embeds, configurable).
 - Embed pages must not require sign-in and must not set tracking cookies without consent.
 - Docs: a `docs/` page for the spec and the embed snippet.
@@ -114,7 +114,7 @@ Video         productUrl/productTitle kept for one release as a fallback, then r
 - Extend `resolveVideoLink` into a validator for an array of products (same domain restriction per site).
 - Keyframe extraction runs in the existing upload pipeline. It must be bounded (cap frames per video and AI calls per upload) so cost stays predictable.
 - Tagging UI on web (`UploadModal`, admin `EditVideo`) and mobile (`UploadSheet`). Playback overlay in both `VideoCard` components.
-- JSON-LD in `seo.ts` can list the pinned products for richer search results.
+- JSON-LD in `embedPages.ts` can list the pinned products for richer search results.
 
 ### Mobile (Expo / React Native)
 - **Types and API:** add `VideoProduct` to `mobile/src/types.ts`; `Video.products?: VideoProduct[]`. Extend `uploadVideo(..., link)` in `mobile/src/api.ts` / `state/uploads.ts` to send `products` (array) instead of one link, keeping the single-link fields working for old videos.
@@ -143,7 +143,7 @@ Video         productUrl/productTitle kept for one release as a fallback, then r
 - **Shared code:** web and mobile keep separate `api.ts` / `types.ts`; update both together for every API change above.
 - **Order on mobile:** attribution links and the earnings sheet first (small), then share/deep links, then the moments tagging UI and overlay.
 - **Release safety:** all backend changes are additive (new tables, new endpoints, legacy single-link fields kept for a release), so older app builds keep working while new ones roll out.
-- **Testing:** the overlay and keyboard/sheet behaviour need on-device testing (Android and iOS). Verify with `tsc --noEmit` in `mobile/` before every build, then an EAS preview build for device checks (see `APK-BUILD.md`).
+- **Testing:** the overlay and keyboard/sheet behaviour need on-device testing (Android and iOS). Verify with `tsc --noEmit` in `mobile/` before every build, then an EAS preview build for device checks (see `build-apk.sh`).
 - **Config:** `EXPO_PUBLIC_API_BASE` and `EXPO_PUBLIC_WEB_URL` must be set per environment; no domains are hardcoded.
 
 ## Why this is "hard to ignore" and "copiable"

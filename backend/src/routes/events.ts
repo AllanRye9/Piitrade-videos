@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
 import { eventsLimiter } from '../middleware/rateLimit';
 import { getSessionId } from './videos';
+import { recordWatch } from '../lib/feed/interests';
 import { Cohort, inHoldout, parseEvents, utcDay, watchFacts } from '../lib/feed/guardrail';
 
 /**
@@ -52,10 +53,10 @@ router.post('/', eventsLimiter, async (req: Request, res: Response) => {
 
   const videoIds = [...new Set(events.map((e) => e.videoId))];
   const [videos, tagged] = await Promise.all([
-    prisma.video.findMany({ where: { id: { in: videoIds } }, select: { id: true, duration: true, uploaderSessionId: true } }),
+    prisma.video.findMany({ where: { id: { in: videoIds } }, select: { id: true, duration: true, uploaderSessionId: true, hashtags: true } }),
     prisma.videoProduct.groupBy({ by: ['videoId'], where: { videoId: { in: videoIds }, site: { active: true } }, _count: { _all: true } }),
   ]);
-  const byId = new Map<string, { duration: number | null; uploaderSessionId: string | null }>(videos.map((v: any) => [v.id as string, v]));
+  const byId = new Map<string, { id: string; duration: number | null; uploaderSessionId: string | null; hashtags: string[] }>(videos.map((v: any) => [v.id as string, v]));
   const taggedIds = new Set<string>(tagged.map((t: any) => t.videoId as string));
   const held = inHoldout(sessionId);
   const day = utcDay();
@@ -64,6 +65,7 @@ router.post('/', eventsLimiter, async (req: Request, res: Response) => {
   const sums = new Map<string, { videoId: string; cohort: Cohort; d: Bump }>();
   const chipProducts: Array<{ videoId: string; productId: string }> = [];
   let accepted = 0;
+  const watched: Array<{ video: { id: string; duration: number | null; uploaderSessionId: string | null; hashtags: string[] }; watchMs: number }> = [];
 
   for (const e of events) {
     const v = byId.get(e.videoId);
@@ -82,6 +84,7 @@ router.post('/', eventsLimiter, async (req: Request, res: Response) => {
       g.d.sumFracSq += facts.frac * facts.frac;
       sums.set(k, g);
       accepted++;
+      watched.push({ video: v, watchMs: facts.watchMs });
     } else if (!held) {
       // Hold-out viewers aren't shown tags, so there's nothing to count for them.
       chipProducts.push({ videoId: e.videoId, productId: e.productId });
@@ -90,6 +93,8 @@ router.post('/', eventsLimiter, async (req: Request, res: Response) => {
   }
 
   for (const g of sums.values()) await bumpVideoStat(g.videoId, day, g.cohort, g.d);
+  // Teach the For You feed from what was watched (best-effort; never fails the request).
+  for (const w of watched) await recordWatch(prisma, sessionId, w.video, w.watchMs);
 
   if (chipProducts.length) {
     const products = await prisma.videoProduct.findMany({

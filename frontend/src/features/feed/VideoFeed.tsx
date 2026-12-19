@@ -11,6 +11,8 @@ interface Props {
    *  currently loaded, so the next page can be fetched before they
    *  actually hit it. */
   onNearEnd?: () => void;
+  /** Called after the server recorded "Not interested" for a video, so the list can drop it. */
+  onNotInterested?: (videoId: string) => void;
 }
 
 // How many videos from the end of the loaded list triggers a fetch of
@@ -18,7 +20,7 @@ interface Props {
 // before the viewer scrolls past the last loaded video.
 const NEAR_END_THRESHOLD = 3;
 
-export default function VideoFeed({ videos, onNearEnd }: Props) {
+export default function VideoFeed({ videos, onNearEnd, onNotInterested }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [comments, setComments] = useState<{ video: Video; onCountChange: (count: number) => void } | null>(null);
@@ -115,7 +117,7 @@ export default function VideoFeed({ videos, onNearEnd }: Props) {
         {videos.map((video, i) => (
           <div key={video.id} data-index={i} className="h-full w-full snap-start flex justify-center lg:py-3">
             <div className="relative h-full w-full max-w-[440px] lg:max-w-[460px]">
-              <VideoCard video={video} active={i === activeIndex} near={Math.abs(i - activeIndex) <= 2} railOutside commentsPaneOpen={!!comments} onOpenDesktopComments={openDesktopComments} />
+              <VideoCard video={video} onNotInterested={onNotInterested} active={i === activeIndex} near={Math.abs(i - activeIndex) <= 2} railOutside commentsPaneOpen={!!comments} onOpenDesktopComments={openDesktopComments} />
             </div>
           </div>
         ))}

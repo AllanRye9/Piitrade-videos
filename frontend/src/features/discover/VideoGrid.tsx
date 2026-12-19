@@ -10,7 +10,7 @@ const VideoThumb = memo(function VideoThumb({ video }: { video: Video }) {
   const poster = media(video.poster);
   return (
     <li>
-      <Link to={`/v/${encodeURIComponent(video.id)}`} aria-label={videoTitle(video)} className="group relative block aspect-[3/4] overflow-hidden bg-neutral-900">
+      <Link to={`/watch/${encodeURIComponent(video.id)}`} aria-label={videoTitle(video)} className="group relative block aspect-[3/4] overflow-hidden bg-neutral-900">
         {poster ? (
           <img src={poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-opacity group-hover:opacity-90" />
         ) : (

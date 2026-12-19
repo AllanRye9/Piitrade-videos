@@ -30,6 +30,22 @@ export default function ProfileSettings({ displayName, handle, onClose }: Props)
   const accountEmail = getAccountEmail();
   const [resetBusy, setResetBusy] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const [recsBusy, setRecsBusy] = useState(false);
+  const [recsCleared, setRecsCleared] = useState(false);
+  const [recsError, setRecsError] = useState<string | null>(null);
+
+  async function resetRecommendations() {
+    setRecsBusy(true);
+    setRecsError(null);
+    try {
+      await api.resetRecommendations();
+      setRecsCleared(true);
+    } catch (err) {
+      setRecsError(err instanceof Error ? err.message : 'Could not reset recommendations');
+    } finally {
+      setRecsBusy(false);
+    }
+  }
 
   async function requestPasswordReset() {
     if (!accountEmail) return;
@@ -189,6 +205,22 @@ export default function ProfileSettings({ displayName, handle, onClose }: Props)
             ) : (
               <p className="text-fg-faint text-[11px]">Lets anyone find your uploaded videos at this address. Set automatically the first time you upload.</p>
             )}
+          </section>
+
+          {/* Recommendations */}
+          <section className="space-y-2">
+            <label className="text-fg-muted text-xs font-medium uppercase tracking-wide">Recommendations</label>
+            <p className="text-fg-muted text-xs">The For You tab learns from what you like, save, follow and watch. Reset to start fresh.</p>
+            <button
+              type="button"
+              onClick={resetRecommendations}
+              disabled={recsBusy || recsCleared}
+              className="w-full flex items-center justify-center gap-1.5 bg-white/5 rounded-tile px-3.5 py-2.5 text-white text-sm disabled:opacity-60"
+            >
+              {recsBusy ? <Loader2 size={14} className="animate-spin" /> : recsCleared ? <Check size={14} /> : null}
+              {recsCleared ? 'Recommendations reset' : 'Reset recommendations'}
+            </button>
+            {recsError && <p role="alert" className="text-red-400 text-xs">{recsError}</p>}
           </section>
 
           {/* Sound */}

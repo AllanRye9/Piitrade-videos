@@ -33,6 +33,8 @@ interface Props {
    * rail inside the card.
    */
   railOutside?: boolean;
+  /** The feed passes this to offer "Not interested"; it removes the video from the list once the server has recorded it. */
+  onNotInterested?: (videoId: string) => void;
 }
 
 // How long the video must be pressed and held before the long-press
@@ -68,7 +70,7 @@ function linkifyHashtags(text: string): React.ReactNode[] {
   return parts;
 }
 
-export default function VideoCard({ video, active, near = true, railOutside = false, onOpenDesktopComments, commentsPaneOpen = false }: Props) {
+export default function VideoCard({ video, active, near = true, railOutside = false, onNotInterested, onOpenDesktopComments, commentsPaneOpen = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(true);
   // Shared across every VideoCard (see soundPreference.ts) so unmuting
@@ -118,6 +120,14 @@ export default function VideoCard({ video, active, near = true, railOutside = fa
       // clickable so they can try again.
     } finally {
       setReportBusy(false);
+    }
+  }
+  async function dismissVideo() {
+    try {
+      await api.notInterested(video.id);
+      onNotInterested?.(video.id);
+    } catch {
+      // Left in place if the server did not record it, so the viewer can simply try again.
     }
   }
   const holdRafRef = useRef<number>(0);
@@ -607,7 +617,7 @@ export default function VideoCard({ video, active, near = true, railOutside = fa
           that, on desktop, it can sit outside the stage. */}
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-stage lg:rounded-card">
         {/* Dimmed blur of the poster fills any empty bars; the video itself is never scaled to cover. */}
-        {poster && <img src={poster} alt="" aria-hidden="true" className="media-backdrop" loading={near ? undefined : 'lazy'} decoding="async" />}
+        {poster && <img src={poster} alt="" aria-hidden="true" className="media-backdrop" loading={active || near ? undefined : 'lazy'} fetchPriority={active ? 'high' : undefined} decoding="async" />}
         <video
           ref={videoRef}
           src={active ? mediaUrl(video.url) : undefined}
@@ -854,6 +864,7 @@ export default function VideoCard({ video, active, near = true, railOutside = fa
           onFavorite={() => handleFavorite()}
           onDownload={downloadWithWatermark}
           onReport={submitReport}
+          onNotInterested={onNotInterested ? dismissVideo : undefined}
           isOwn={isOwn}
           onPinProducts={() => setShowPins(true)}
           onOpenSaved={() => setShowSaved(true)}

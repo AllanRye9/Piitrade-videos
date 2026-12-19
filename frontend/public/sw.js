@@ -6,7 +6,7 @@
 // caching strategy /uploads already has server-side (see index.ts's
 // `maxAge: '7d', immutable`), not this service worker.
 
-const CACHE_NAME = 'piitrade-shell-v5';
+const CACHE_NAME = 'piitrade-shell-v6';
 const SHELL_URLS = ['/', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -59,7 +59,9 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => cached || caches.match('/'));
+        // Offline: a page load falls back to the cached shell, but a script/style/image must NOT get index.html
+        // back (the browser would try to run HTML as JavaScript); it just fails and the app handles it.
+        .catch(() => cached || (request.mode === 'navigate' ? caches.match('/') : Response.error()));
       // Page loads (index.html) go network-first so a new deploy is picked up
       // immediately; a stale shell pointed at an old API host after a deploy.
       // Everything else: stale-while-revalidate (cached copy now, refresh in background).

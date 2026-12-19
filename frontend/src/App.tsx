@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, isSignedIn, requestSignIn } from './lib/api';
 import GuestNudge from './features/feed/GuestNudge';
 import SiteBanners from './components/SiteBanners';
@@ -41,6 +41,9 @@ export default function App() {
   // cursor-paginated 'latest' feed rather than a replacement for it.
   const [mode, setMode] = useState<FeedMode>('latest');
   const profile = useSyncExternalStore(subscribeProfile, getProfileState);
+  // Each feed request (latest / trending / search) takes a ticket; only the newest ticket may write results. Without
+  // this, a slow earlier response (say the initial feed) lands after a search or tab switch and overwrites it.
+  const feedTicket = useRef(0);
 
   // Registered once, here, rather than per-VideoCard — it only needs
   // one document-level listener for the whole app, and mounting
@@ -51,6 +54,7 @@ export default function App() {
     ensureProfileLoaded();
 
     function refreshUnreadCount() {
+      if (document.visibilityState === 'hidden') return; // no point polling for a tab nobody is looking at
       api
         .getNotifications()
         .then((res) => setUnreadCount(res.unreadCount))
@@ -58,21 +62,27 @@ export default function App() {
     }
     refreshUnreadCount();
     const interval = setInterval(refreshUnreadCount, NOTIFICATION_POLL_MS);
-    return () => clearInterval(interval);
+    document.addEventListener('visibilitychange', refreshUnreadCount); // catch up the moment the tab returns
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshUnreadCount);
+    };
   }, []);
 
   function loadAll() {
     setLoading(true);
     setError(null);
     setSearching(false);
+    const ticket = ++feedTicket.current;
     api
       .listVideos()
       .then((res) => {
+        if (ticket !== feedTicket.current) return;
         setVideos(res.videos);
         setNextCursor(res.nextCursor);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load videos'))
-      .finally(() => setLoading(false));
+      .catch((err) => { if (ticket === feedTicket.current) setError(err instanceof Error ? err.message : 'Failed to load videos'); })
+      .finally(() => { if (ticket === feedTicket.current) setLoading(false); });
   }
 
   function loadTrending() {
@@ -80,16 +90,31 @@ export default function App() {
     setError(null);
     setSearching(false);
     setNextCursor(null); // trending has no further pages to load
+    const ticket = ++feedTicket.current;
     api
       .getTrendingVideos()
-      .then((res) => setVideos(res.videos))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load trending videos'))
-      .finally(() => setLoading(false));
+      .then((res) => { if (ticket === feedTicket.current) setVideos(res.videos); })
+      .catch((err) => { if (ticket === feedTicket.current) setError(err instanceof Error ? err.message : 'Failed to load trending videos'); })
+      .finally(() => { if (ticket === feedTicket.current) setLoading(false); });
+  }
+
+  function loadForYou() {
+    setLoading(true);
+    setError(null);
+    setSearching(false);
+    setNextCursor(null); // like trending, a capped list with no further pages
+    const ticket = ++feedTicket.current;
+    api
+      .getForYouVideos()
+      .then((res) => { if (ticket === feedTicket.current) setVideos(res.videos); })
+      .catch((err) => { if (ticket === feedTicket.current) setError(err instanceof Error ? err.message : 'Failed to load your feed'); })
+      .finally(() => { if (ticket === feedTicket.current) setLoading(false); });
   }
 
   function switchMode(next: FeedMode) {
     setMode(next);
     if (next === 'trending') loadTrending();
+    else if (next === 'forYou') loadForYou();
     else loadAll();
   }
 
@@ -101,10 +126,15 @@ export default function App() {
   function loadMore() {
     if (mode !== 'latest' || searching || loadingMore || !nextCursor) return;
     setLoadingMore(true);
+    const ticket = feedTicket.current;
     api
       .listVideos(nextCursor)
       .then((res) => {
-        setVideos((prev) => [...prev, ...res.videos]);
+        if (ticket !== feedTicket.current) return; // the feed was reloaded or switched meanwhile; this page belongs to the old one
+        setVideos((prev) => {
+          const have = new Set(prev.map((v) => v.id));
+          return [...prev, ...res.videos.filter((v) => !have.has(v.id))];
+        });
         setNextCursor(res.nextCursor);
       })
       .catch(() => {}) // a failed "load more" isn't worth interrupting an otherwise-working feed over
@@ -119,13 +149,15 @@ export default function App() {
       return;
     }
     setLoading(true);
+    setError(null);
     setSearching(true);
     setNextCursor(null);
+    const ticket = ++feedTicket.current;
     api
       .searchVideos(query)
-      .then((res) => setVideos(res.videos))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Search failed'))
-      .finally(() => setLoading(false));
+      .then((res) => { if (ticket === feedTicket.current) setVideos(res.videos); })
+      .catch((err) => { if (ticket === feedTicket.current) setError(err instanceof Error ? err.message : 'Search failed'); })
+      .finally(() => { if (ticket === feedTicket.current) setLoading(false); });
   }
 
   // Uploads run in the background (see uploadManager.ts): the dialog closes
@@ -194,7 +226,7 @@ export default function App() {
                 />
               </div>
             )}
-            {!loading && !error && videos.length > 0 && <VideoFeed videos={videos} onNearEnd={loadMore} />}
+            {!loading && !error && videos.length > 0 && <VideoFeed videos={videos} onNearEnd={loadMore} onNotInterested={(id) => setVideos((prev) => prev.filter((v) => v.id !== id))} />}
           </main>
 
           <BottomNav onUploadClick={openUpload} onNotificationsClick={() => setShowNotifications(true)} unreadCount={unreadCount} />

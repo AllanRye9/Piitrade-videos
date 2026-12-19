@@ -29,6 +29,12 @@ export default function PrivacyPage() {
         <strong>Activity data.</strong> Likes, saves, follows, comments, shares, and views are recorded against the
         relevant session/account so the Service can display counts and personalize what you see.
       </p>
+      <p>
+        <strong>Recommendations.</strong> To build the "For You" tab, we keep a short list of the hashtags and creators
+        you seem to like, learned from what you like, save, follow and how long you watch. It is tied to your session
+        or account, fades over about a month, and is never shared. You can erase it any time with "Reset
+        recommendations" in Settings.
+      </p>
 
       <p>
         <strong>Shop link clicks and sales.</strong> Videos can carry links to products on partner shops. When you

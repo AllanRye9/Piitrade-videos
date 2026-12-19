@@ -18,7 +18,7 @@ import Avatar from './Avatar';
 import { ensureProfileLoaded, getProfileState, subscribeProfile } from '../features/account/profileStore';
 import { PIITRADE_PATHS, piitradeUrl } from '../lib/config';
 
-export type FeedMode = 'latest' | 'trending';
+export type FeedMode = 'latest' | 'trending' | 'forYou';
 
 interface Props {
   mode: FeedMode;
@@ -33,6 +33,7 @@ interface Props {
 const TABS: Array<{ id: FeedMode; label: string }> = [
   { id: 'latest', label: 'Latest' },
   { id: 'trending', label: 'Trending' },
+  { id: 'forYou', label: 'For You' },
 ];
 
 /**
@@ -139,7 +140,7 @@ export default function TopBar({ mode, onModeChange, onSearch, onUploadClick, on
               </span>
             </Link>
 
-            {/* Latest / Trending live here, in the bar — never on the video. */}
+            {/* Latest / Trending / For You live here, in the bar — never on the video. */}
             <div role="tablist" aria-label="Feed" className="flex flex-1 items-center justify-center gap-6 sm:gap-8 min-w-0">
               {TABS.map((tab) => {
                 const active = mode === tab.id;

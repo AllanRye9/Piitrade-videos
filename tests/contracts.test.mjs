@@ -48,7 +48,7 @@ test('analytics event types are the same on web and mobile, and the backend acce
 
 test('mobile upload retries use the backend idempotency key contract', () => {
   const mobile = read('mobile/src/api.ts');
-  const backend = read('backend/src/routes/videos.ts');
+  const backend = read('backend/src/routes/videos/upload.ts');
   assert.match(mobile, /setRequestHeader\('X-Idempotency-Key'/);
   assert.match(backend, /req\.header\('x-idempotency-key'\)/);
   assert.match(backend, /where:\s*\{\s*uploadKey:\s*key\s*\}/);
@@ -57,7 +57,7 @@ test('mobile upload retries use the backend idempotency key contract', () => {
 
 test('every error code the backend throws for uploads has a message path on the app side', () => {
   // The app shows the server's own message, so what matters is that the codes the app branches on exist.
-  const backend = read('backend/src/routes/videos.ts') + read('backend/src/lib/video/videoLimits.ts');
+  const backend = read('backend/src/routes/videos/upload.ts') + read('backend/src/lib/video/videoLimits.ts');
   for (const code of matches(read('mobile/src/state/uploads.ts') + read('mobile/src/api.ts'), /code\s*===\s*'([A-Z_]+)'/g)) {
     if (code === 'UPLOAD_INTERRUPTED' || code === 'SIGN_IN_REQUIRED') continue; // raised by the app / a different router
     assert.ok(backend.includes(`'${code}'`), `the app branches on "${code}" but the backend never sends it`);

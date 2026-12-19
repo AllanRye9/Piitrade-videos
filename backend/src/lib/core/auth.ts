@@ -1,16 +1,9 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-insecure-secret-change-me';
-const TOKEN_TTL = '7d';
+import { jwtSecret } from './secrets';
 
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-  // Fail loudly rather than silently signing tokens with a known,
-  // publicly-visible default secret in production.
-  console.warn(
-    'WARNING: JWT_SECRET is not set. Using an insecure default — set JWT_SECRET in production before exposing this service.'
-  );
-}
+const TOKEN_TTL = '7d';
 
 /** The token only identifies the admin; role/permissions/disabled are always
  *  re-read from the database (see middleware/requireAdmin.ts) so changes take
@@ -29,9 +22,9 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 export function signAdminToken(payload: AdminTokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL });
+  return jwt.sign(payload, jwtSecret(), { expiresIn: TOKEN_TTL });
 }
 
 export function verifyAdminToken(token: string): AdminTokenPayload {
-  return jwt.verify(token, JWT_SECRET) as AdminTokenPayload;
+  return jwt.verify(token, jwtSecret(), { algorithms: ['HS256'] }) as AdminTokenPayload;
 }

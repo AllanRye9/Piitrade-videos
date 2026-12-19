@@ -1,37 +1,46 @@
 # Project structure
 
-Top-level folders are unchanged (`frontend/`, `backend/`, `mobile/`, `worker/`, `tests/`, `docs/`, `integrations/`) —
+Top-level folders are `frontend/`, `backend/`, `mobile/`, `worker/`, `tests/`, `docs/`, `scripts/` —
 Dockerfiles, CI and `deploy.sh` depend on them. Only the inside of `src/` was reorganised, by feature, with no change in
 behaviour (every test, typecheck and build gave the same result before and after).
 
 ## backend/src
 | Folder | Holds |
 |---|---|
+| `index.ts`, `db.ts`, `paths.ts` | server start-up (middleware, routers, graceful shutdown), Prisma client, upload paths |
 | `lib/core/` | cross-cutting helpers: `httpError`, `cors`, `cursor`, `pagination`, `money`, `email`, `auth`, `permissions`, `audit`, `settings`, `r2`, `image` |
-| `lib/video/` | everything about a video file: `videoTranscode`, `videoLimits`, **`videoStandard`** (frame size/fps/bitrate rules + probing), **`videoEdit`** (edit spec + ffmpeg graph), `keyframes` (+ `grabFrameJpeg`), `thumbnail`, `audioMix` |
-| `lib/feed/` | `feedRank`, `guardrail`, `hashtags` |
-| `lib/search/` | `aiSearch`, `searchSites`, `marketplace`, `piitrade`, `listingSpec`, `phash`, **`frameSearch`** (screenshot interpretation loop) |
-| `lib/shops/` | shop registry and attribution: `sites`, `partners`, `attribution`, `shoppable`, `videoProducts`, `embedOrigins`, `embedPages` |
-| `routes/`, `routes/admin/`, `middleware/` | HTTP layer (unchanged), plus `routes/frameSearch.ts` |
+| `lib/video/` | `videoTranscode`, `videoLimits`, `videoStandard` (frame size/fps/bitrate rules + probing), `videoEdit` (edit spec + ffmpeg graph), `keyframes`, `thumbnail`, `audioMix`, `jobs` |
+| `lib/feed/` | `feedRank` (shared trending score), `personalization` (For You ranking, pure), `interests` (per-session taste profile, watch learning, "Not interested"), `guardrail`, `hashtags` |
+| `lib/search/` | `aiSearch`, `searchSites`, `marketplace`, `piitrade`, `listingSpec`, `phash`, `frameSearch` |
+| `lib/shops/` | `sites`, `partners`, `attribution`, `shoppable`, `videoProducts`, `embedOrigins`, `embedPages` (permalink/embed pages, SEO) |
+| `lib/rewards/`, `lib/momo/` | points, promotions, payouts and background jobs; MTN and Airtel mobile money |
+| `lib/uploads/` | resumable upload staging |
+| `routes/`, `routes/admin/`, `middleware/` | HTTP layer. `routes/videos/` is `/api/videos`, one file per concern (`feed`, `detail`, `upload`, `actions`, `comments`, shared helpers in `shared`, assembled in `index`; order matters, see `index.ts`); watch events arrive at `routes/events.ts` |
+
+`prisma/` holds `schema.prisma` and `migrations/` (applied with `prisma migrate deploy`).
 
 ## frontend/src
 | Folder | Holds |
 |---|---|
-| `lib/` | `api`, `apiBase`, `config`, `siteConfig`, `types`, `analytics`, `soundPreference`, **`frameStandard`** |
-| `features/feed/` | `VideoCard`, `VideoFeed`, `VideoMoreSheet`, `VideoPermalinkPage`, `DiscoverPage`, `HashtagPage`, `CommentModal`, `GuestNudge`, `videoWatermark`, `guestPrompt` |
-| `features/upload/` | `UploadModal`, `UploadStatus`, `VideoTrimmer`, **`VideoEditor`**, **`editModel`**, `AudioPanel`, `uploadManager`, `useAudioSync` |
+| `lib/` | `api` (all requests, 30 s timeout), `apiBase`, `config`, `siteConfig`, `types`, `normalize/` (defensive response parsing), `errors`, `format`, `analytics`, `visitTracking`, `soundPreference`, `chunkUpload`, `deviceCut`, `frameStandard`, `usePagedVideos`, `useDebounced` |
+| `features/feed/` | `VideoCard`, `VideoFeed`, `VideoMoreSheet`, `VideoPermalinkPage`, `WatchPage` + `WatchRoute` + `watch/` (hooks and panels), `HashtagPage`, `CommentModal`, `DesktopCommentsPanel`, `GuestNudge`, `guestPrompt`, `videoWatermark` |
+| `features/discover/` | `DiscoverPage` (Trending/New tabs, search, hashtags), `VideoGrid`, `SearchResults` |
+| `features/upload/` | `UploadModal`, `UploadStatus`, `VideoTrimmer`, `VideoEditor`, `editModel`, `timeInput`, `AudioPanel`, `uploadManager`, `useAudioSync` |
 | `features/search/` | `SearchResultsPanel`, `CropOverlay` |
 | `features/products/` | `ProductsPanel`, `ProductsEditor`, `ProductChips`, `SavedItemsPanel`, `productLogic` |
-| `features/account/` | `AccountPage`, `ProfilePage`, `ProfileSettings`, `AuthGate`, `SignInDialog`, `NotificationsPanel`, `PartnersPage`, `profileStore`, `profileActivity` |
-| `components/` | app chrome shared everywhere: `TopBar`, `Avatar`, `SiteBanners`, `legal/` |
-| `admin/` | admin dashboard (unchanged) |
+| `features/account/` | `AccountPage`, `ProfilePage`, `ProfileSettings` (incl. "Reset recommendations"), `AuthGate`, `SignInDialog`, `NotificationsPanel`, `PartnersPage`, `profileStore`, `profileActivity` |
+| `components/` | shared chrome: `TopBar` (Latest / Trending / For You), `AppNav`, `Avatar`, `SiteBanners`, `AppDownloadPopup`, `VisitTracker`, `ErrorBoundary`, `ui`, `legal/` |
+| `admin/` | admin dashboard |
+
+Routes (`main.tsx`): `/` feed, `/discover`, `/watch/:videoId`, `/v/:id` (permalink; in production the API serves it), `/tag/:tag`,
+`/u/:handle`, `/profile`, `/partners`, `/legal/*`, `/reset-password`, and the admin app at `/const/admin/*`. The home route is bundled with the entry; the rest load on demand.
 
 `main.tsx`, `App.tsx`, `styles/` and `test/setup.ts` stay where `index.html`/Vite expect them. Tests sit beside the code
 they test (`*.test.ts[x]`), plus `frontend/test/*.test.mjs` (plain Node, importing by explicit `.ts` path).
 
 ## mobile/src
-Already organised (`components/`, `sheets/`, `screens/`, `state/`, `lib/`); only additions: `lib/editModel.ts`,
-`components/EditTools.tsx`.
+Organised as `components/`, `sheets/`, `screens/`, `state/`, `lib/` (with `lib/normalize/`), plus `api.ts`, `config.ts`.
+The mobile app has no For You tab or "Not interested" yet; it can call the same endpoints.
 
 ## Things that must stay in step across folders
 `tests/` fails when they drift: `mobile/src/lib/editModel.ts` ≡ `frontend/src/features/upload/editModel.ts` (byte-identical),

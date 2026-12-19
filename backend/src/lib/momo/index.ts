@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { resolveSecret } from '../core/secrets';
 import { airtelProvider } from './airtel';
 import { mockProvider } from './mock';
 import { mtnProvider } from './mtn';
@@ -26,7 +27,7 @@ export function resolveProvider(name: 'mtn' | 'airtel'): MomoProvider | null {
   return null;
 }
 
-const secret = () => process.env.MOMO_CALLBACK_SECRET || process.env.JWT_SECRET || 'dev-only-callback-secret';
+const secret = () => resolveSecret('MOMO_CALLBACK_SECRET', process.env.MOMO_CALLBACK_SECRET || process.env.JWT_SECRET, 'dev-only-callback-secret');
 
 /** Unguessable token in the callback URL. A forged callback can only make us re-ask the provider, so this just limits noise. */
 export const callbackToken = (subject: string): string => crypto.createHmac('sha256', secret()).update(`momo-callback:${subject}`).digest('hex').slice(0, 32);

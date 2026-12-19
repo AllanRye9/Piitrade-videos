@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { prisma } from '../db';
 import { uploadImage } from '../middleware/upload';
 import { uploadToR2, deleteFromR2ByUrl } from '../lib/core/r2';

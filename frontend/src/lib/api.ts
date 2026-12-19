@@ -206,14 +206,31 @@ function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return promise;
 }
 
+// A request that gets no answer at all (dropped mobile data, a stalled proxy) would leave a screen on its loading
+// state forever. Plain JSON calls give up after this long; uploads (FormData bodies) and callers that pass their own
+// signal manage their own time.
+const REQUEST_TIMEOUT_MS = 30_000;
+
 async function send<T>(path: string, options: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      ...(options.headers || {}),
-      'X-Session-Id': getSessionId(),
-    },
-  });
+  const ownSignal = !options.signal && !(typeof FormData !== 'undefined' && options.body instanceof FormData);
+  const controller = ownSignal ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      ...(controller ? { signal: controller.signal } : {}),
+      headers: {
+        ...(options.headers || {}),
+        'X-Session-Id': getSessionId(),
+      },
+    });
+  } catch (err) {
+    if (controller?.signal.aborted) throw new ApiError('The server took too long to answer. Check your connection and try again.', { status: 0 });
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   if (!res.ok) {
     // The error body may be missing, not JSON, or JSON that is not an object (null, a string…): never read it blindly.
     const parsed: unknown = await res.json().catch(() => null);
@@ -388,6 +405,12 @@ export const api = {
   },
 
   getTrendingVideos: () => request<unknown>('/api/videos/trending').then(videoList),
+  /** Trending re-ranked for this viewer from their likes, saves, follows and watching. No cursor, like Trending. */
+  getForYouVideos: () => request<unknown>('/api/videos/for-you').then(videoList),
+  /** "Not interested": this video is never offered again and the feed shows less like it. */
+  notInterested: (videoId: string) => request<{ ok: boolean }>(`/api/videos/${encodeURIComponent(videoId)}/not-interested`, { method: 'POST' }),
+  /** "Reset recommendations": forgets everything the For You feed learned about this session. */
+  resetRecommendations: () => request<{ cleared: number }>('/api/videos/for-you/interests', { method: 'DELETE' }),
 
   searchVideos: (q: string) => request<unknown>(`/api/videos/search?q=${encodeURIComponent(q)}`).then((r) => (trackAction('search'), videoList(r))),
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import type { TrimRange } from '../../lib/api';
 import type { ProductPin, SiteInfo } from '../../lib/types';
@@ -16,7 +16,9 @@ import type { EditState, Range } from './editModel';
 import AudioPanel from './AudioPanel';
 import ProductsEditor from '../products/ProductsEditor';
 import type { AudioSelection } from './AudioPanel';
-import { X, Scissors, UploadCloud, ShoppingBag, ChevronDown, Wand2, Film, Store, PlusCircle, ExternalLink, RefreshCw } from 'lucide-react';
+import { X, Camera, Scissors, UploadCloud, ShoppingBag, ChevronDown, Wand2, Film, Store, PlusCircle, ExternalLink, RefreshCw } from 'lucide-react';
+
+const CameraRecorder = lazy(() => import('./CameraRecorder'));
 
 interface Props {
   onClose: () => void;
@@ -59,6 +61,8 @@ export default function UploadModal({ onClose }: Props) {
   const [checking, setChecking] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const canRecord = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== 'undefined';
   // While the chosen section is being cut out of a long video on this device (nothing is uploaded until it is done).
   const [cutting, setCutting] = useState<{ pct: number; stage: 'cutting' | 'shrinking' } | null>(null);
   const cutAbort = useRef<AbortController | null>(null);
@@ -415,6 +419,18 @@ export default function UploadModal({ onClose }: Props) {
                 </span>
               </button>
 
+              {canRecord && (
+                <button
+                  type="button"
+                  onClick={() => setRecording(true)}
+                  disabled={checking}
+                  className="flex w-full items-center justify-center gap-2 rounded-card bg-white/[0.08] px-4 py-3.5 text-sm font-bold text-white ring-1 ring-line transition-colors hover:bg-white/[0.12] disabled:opacity-60"
+                >
+                  <Camera size={18} />
+                  Record with camera
+                </button>
+              )}
+
               <div>
                 <div className="mb-3 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-fg-faint">
                   <span className="h-px flex-1 bg-line" />
@@ -548,6 +564,17 @@ export default function UploadModal({ onClose }: Props) {
             className="hidden"
             onChange={(e) => handleFile(e.target.files?.[0] || null)}
           />
+          {recording && (
+            <Suspense fallback={null}>
+              <CameraRecorder
+                onClose={() => setRecording(false)}
+                onRecorded={(f) => {
+                  setRecording(false);
+                  handleFile(f);
+                }}
+              />
+            </Suspense>
+          )}
 
           {file && (
             <AudioPanel

@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { requireAccount } from '../middleware/requireAccount';
 import { uploadLimiter } from '../middleware/rateLimit';
 import { ACCEPTED_AUDIO_EXTENSIONS, ACCEPTED_VIDEO_EXTENSIONS, MAX_VIDEO_UPLOAD_BYTES, uploadVideoWithAudio } from '../middleware/upload';

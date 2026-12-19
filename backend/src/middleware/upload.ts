@@ -1,6 +1,6 @@
 import multer from 'multer';
 import path from 'path';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { UPLOAD_ROOT } from '../paths';
 import { HttpError } from '../lib/core/httpError';
 

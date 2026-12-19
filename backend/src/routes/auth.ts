@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
 import { hashPassword, verifyPassword, signAdminToken } from '../lib/core/auth';
+import { safeEqual } from '../lib/core/secrets';
 import { HttpError } from '../lib/core/httpError';
 import { requireAdmin, toCurrentAdmin, AuthedRequest } from '../middleware/requireAdmin';
 import { authLimiter } from '../middleware/rateLimit';
@@ -41,7 +42,7 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
     throw new HttpError(403, 'Registration is closed. Ask the primary admin to create an account for you.');
   }
   const required = process.env.ADMIN_SETUP_CODE;
-  if (required && setupCode !== required) {
+  if (required && !safeEqual(setupCode, required)) {
     throw new HttpError(403, 'A valid setup code is required');
   }
 

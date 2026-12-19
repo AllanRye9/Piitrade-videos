@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { isStrongSecret } from '../../lib/core/secrets';
 import fs from 'fs';
 import path from 'path';
 import { prisma } from '../../db';
@@ -55,12 +56,12 @@ router.get('/', async (_req: AuthedRequest, res: Response) => {
     runtime: { node: process.version, uptimeSeconds: Math.round(process.uptime()), rssMb: Math.round(mem.rss / 1048576), env: process.env.NODE_ENV || 'development', version },
     // Booleans only — never the values.
     config: {
-      jwtSecret: set('JWT_SECRET'),
+      jwtSecret: isStrongSecret(process.env.JWT_SECRET), // false for a missing, placeholder or too-short value
       adminSetupCode: set('ADMIN_SETUP_CODE'),
       emailProvider: set('RESEND_API_KEY'),
       appUrl: set('APP_URL'),
       allowedOrigins: set('ALLOWED_ORIGIN'),
-      attributionSalt: set('ATTRIBUTION_SALT'),
+      attributionSalt: isStrongSecret(process.env.ATTRIBUTION_SALT || process.env.JWT_SECRET),
       aiSearch: set('AI_SEARCH_API_KEY'),
       marketplaceApi: set('MARKETPLACE_API'),
       uploadDir: set('UPLOAD_DIR'),

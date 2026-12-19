@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import type { TrendingHashtag } from '../../lib/types';
@@ -127,4 +128,10 @@ export default function DiscoverPage({ initialQuery = '' }: { initialQuery?: str
       </main>
     </div>
   );
+}
+
+/** Router glue: /discover opens browsing; /discover?q=shoes opens with that search already typed. */
+export function DiscoverRoute() {
+  const [params] = useSearchParams();
+  return <DiscoverPage initialQuery={(params.get('q') ?? '').slice(0, 80)} />;
 }

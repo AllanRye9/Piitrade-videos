@@ -92,6 +92,11 @@ app.use('/api/payments', paymentsRouter);
 app.use(goRouter); // /go/:videoId/:productId
 app.use(publicRouter); // /embed, /v, /embed.js, /api/oembed, /api/embed/by-product
 
+// Unknown API paths answer with JSON, not Express's default HTML page, so clients can parse the failure.
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
 // Centralized error handler. Thanks to `express-async-errors`, any
 // error thrown (or rejected promise) inside an async route handler
 // ends up here instead of hanging the request or crashing the process.
@@ -134,6 +139,19 @@ startTrackingJobs();
 startJobJanitor();
 ensureDefaultSite().catch((err) => console.error('Could not ensure the default shop:', err));
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Piitrade backend listening on port ${PORT}`);
 });
+
+// Railway/Docker stop the container with SIGTERM: finish in-flight requests instead of cutting them off,
+// then exit. The timeout keeps a stuck connection (an open upload, say) from blocking the redeploy.
+let shuttingDown = false;
+function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received, closing the server`);
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 10_000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
