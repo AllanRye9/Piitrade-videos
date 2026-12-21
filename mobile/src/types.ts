@@ -84,8 +84,19 @@ export interface PointEntry {
   createdAt: string;
 }
 
+/** Today's daily check-in: done or not, the streak, and what the next tap earns. */
+export interface CheckInState {
+  enabled: boolean;
+  checkedInToday: boolean;
+  streak: number;
+  nextPoints: number;
+  daysToBonus: number;
+  rules: { dailyPoints: number; streakDays: number; streakBonus: number };
+}
+
 export interface PointsSummary {
   enabled: boolean;
+  checkIn: CheckInState;
   balance: { available: number; pending: number; lifetimeEarned: number; lifetimeSpent: number };
   rules: { redeemThreshold: number; holdDays: number; minPointsPerSale: number; unitsPerPoint: number };
   canRedeem: boolean;
@@ -93,29 +104,13 @@ export interface PointsSummary {
   nextCursor: string | null;
 }
 
-export interface Earnings {
-  balances: Array<{ currency: string; pending: number; approved: number; paid: number }>;
-  entries: Array<{
-    id: string;
-    amount: number;
-    currency: string;
-    status: 'pending' | 'approved' | 'paid' | 'reversed';
-    createdAt: string;
-    videoId: string | null;
-    videoTitle: string | null;
-  }>;
-}
-
 export type PromotionStatus = 'pending_review' | 'approved' | 'rejected' | 'active' | 'suspended' | 'completed' | 'cancelled' | 'lapsed';
-export type PaymentStatus = 'initiated' | 'pending' | 'successful' | 'failed' | 'expired' | 'cancelled';
-export type MomoNetwork = 'mtn' | 'airtel';
 
-export interface PromotionPackage { id: string; name: string; description: string; durationDays: number; feeUgx: number; pointsCost: number }
+export interface PromotionPackage { id: string; name: string; description: string; durationDays: number; pointsCost: number }
 
 export interface PromotionConfig {
   enabled: boolean;
   packages: PromotionPackage[];
-  networks: { mtn: boolean; airtel: boolean };
   points: { enabled: boolean; redeemThreshold: number };
   payWindowHours: number;
 }
@@ -129,10 +124,9 @@ export interface PromotionApplication {
   productUrl: string;
   shop: { name: string; slug: string } | null;
   package: PromotionPackage | null;
-  feeUgx: number;
   pointsCost: number;
   payBy: string | null;
-  paidWith: 'momo' | 'points' | 'free' | 'manual' | null;
+  paidWith: 'points' | 'free' | null;
   paidAt: string | null;
   startsAt: string | null;
   endsAt: string | null;
@@ -141,26 +135,10 @@ export interface PromotionApplication {
   createdAt: string;
 }
 
-export interface PromotionPayment {
-  id: string;
-  ref: string;
-  provider: string;
-  /** Masked, e.g. "+256 7** *** 456". */
-  phone: string;
-  amountUgx: number;
-  status: PaymentStatus;
-  failureReason: string;
-  expiresAt: string;
-  createdAt: string;
-}
-
 export interface PromotionDetail {
   application: PromotionApplication;
   events: Array<{ id: string; type: string; label: string; actor: string; detail: string; createdAt: string }>;
-  payments: PromotionPayment[];
   points: { available: number; redeemThreshold: number; canPay: boolean };
-  payment?: PromotionPayment;
-  unconfirmed?: boolean;
 }
 
 export interface Video {

@@ -26,6 +26,7 @@ export default function SettingsSheet() {
   const [error, setError] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const [recsReset, setRecsReset] = useState(false);
 
   async function save() {
     setSaving(true);
@@ -87,6 +88,25 @@ export default function SettingsSheet() {
     }
   }
 
+  function confirmResetRecs() {
+    Alert.alert('Reset recommendations?', 'Your For You feed forgets what it learned and starts fresh.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reset',
+        style: 'destructive',
+        onPress: async () => {
+          setError(null);
+          try {
+            await api.resetRecommendations();
+            setRecsReset(true);
+          } catch (e) {
+            setError(errorMessage(e, 'Could not reset recommendations'));
+          }
+        },
+      },
+    ]);
+  }
+
   function confirmSignOut() {
     Alert.alert('Sign out?', 'Your account and videos stay safe — log back in any time.', [
       { text: 'Cancel', style: 'cancel' },
@@ -133,6 +153,10 @@ export default function SettingsSheet() {
             <Text style={styles.rowText}>Mute videos</Text>
             <Switch value={muted} onValueChange={setMuted} trackColor={{ true: colors.brand, false: colors.surfaceHigh }} />
           </View>
+          <Pressable style={styles.row} onPress={confirmResetRecs} disabled={recsReset}>
+            <Icon name="refresh-outline" />
+            <Text style={styles.rowText}>{recsReset ? 'Recommendations reset' : 'Reset recommendations'}</Text>
+          </Pressable>
         </View>
 
         <View style={styles.group}>

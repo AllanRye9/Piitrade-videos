@@ -404,9 +404,6 @@ model Site {
   apiType        String   @default("piitrade")
   country        String   @default("")
   currency       String   @default("")
-  // % of each attributed order value owed to the video's creator.
-  // DEPRECATED: cash commission. Creators now earn points (see unitsPerPoint); kept so old rows and a rollback still work.
-  commissionPct  Float    @default(0)
   // Order value (in this shop's currency) that earns one point. 0 = use the global default in Admin → Points.
   unitsPerPoint  Float    @default(0)
   postbackSecret String
@@ -488,25 +485,8 @@ model Conversion {
   reversedAt      DateTime?
   createdAt       DateTime @default(now())
 
-  payout PayoutEntry?
-
   // Replaying the same postback must not double-count.
   @@unique([siteId, externalOrderId])
-}
-
-// What is owed to a creator for one conversion. status: pending → approved → paid, or reversed.
-model PayoutEntry {
-  id               String     @id @default(cuid())
-  conversionId     String     @unique
-  conversion       Conversion @relation(fields: [conversionId], references: [id], onDelete: Restrict)
-  creatorSessionId String
-  amountMinor      BigInt
-  currency         String
-  status           String     @default("pending")
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @default(now()) @updatedAt
-
-  @@index([creatorSessionId, status])
 }
 
 // A product a viewer saved from a video to look at later ("Saved items"): tapping a product tag saves
@@ -633,26 +613,28 @@ model PointEntry {
   conversionId  String?   @unique
   applicationId String?
   refEntryId    String?
+  // Daily check-in: the Kampala day (YYYY-MM-DD) and the consecutive-day count. Null on every other kind of line.
+  dayKey        String?
+  streak        Int       @default(0)
   note          String    @default("")
   adminEmail    String?
   createdAt     DateTime  @default(now())
 
   @@unique([refEntryId, kind])
+  @@unique([sessionId, dayKey])
   @@index([sessionId, status])
   @@index([sessionId, createdAt])
   @@index([status, availableAt])
   @@index([applicationId])
 }
 
-// A promotion plan an admin offers: how long it runs and what it costs in UGX or in points.
+// A promotion plan an admin offers: how long it runs and what it costs in points.
 model PromotionPackage {
   id           String   @id @default(cuid())
   name         String
   description  String   @default("")
   durationDays Int
-  // Whole UGX. 0 means free (admin-sponsored).
-  feeUgx       Int
-  // Points that buy the package instead of paying the fee. 0 = cannot be bought with points.
+  // Points that buy the package. 0 means free (admin-sponsored).
   pointsCost   Int      @default(0)
   active       Boolean  @default(true)
   sortOrder    Int      @default(0)
@@ -662,9 +644,9 @@ model PromotionPackage {
 }
 
 // A user asking to have one product promoted. Lifecycle:
-//   pending_review -> approved (admin quotes the fee) -> active (fee paid by mobile money or points) -> completed
+//   pending_review -> approved (admin sets the points price) -> active (paid with points) -> completed
 //   pending_review -> rejected | cancelled;  approved -> lapsed (not paid in time) | cancelled;  active <-> suspended
-// The fee is collected AFTER approval, so a rejection never needs a refund.
+// Points are spent AFTER approval, so a rejection never needs a refund.
 model PromotionApplication {
   id          String   @id @default(cuid())
   ref         String   @unique
@@ -679,11 +661,10 @@ model PromotionApplication {
   package     PromotionPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
   status      String   @default("pending_review")
 
-  // Quoted when approved (an admin may change them from the package defaults).
-  feeUgx      Int      @default(0)
+  // Quoted when approved (an admin may change it from the package default). 0 = free.
   pointsCost  Int      @default(0)
   payBy       DateTime?
-  paidWith    String?  // momo | points | free | manual
+  paidWith    String?  // points | free
   paidAt      DateTime?
   startsAt    DateTime?
   endsAt      DateTime?
@@ -696,7 +677,6 @@ model PromotionApplication {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 
-  payments MomoPayment[]
   events   PromotionEvent[]
 
   @@index([status, createdAt])
@@ -719,56 +699,6 @@ model PromotionEvent {
 
   @@index([applicationId, createdAt])
 }
-
-// One attempt to collect a promotion fee through MTN or Airtel mobile money.
-// `id` is a UUID that is sent to the provider as the transaction reference, so every provider record maps back to one row here.
-// status: initiated -> pending (waiting for the payer to approve on their phone) -> successful | failed | expired | cancelled
-model MomoPayment {
-  id            String   @id
-  ref           String   @unique
-  applicationId String
-  application   PromotionApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  sessionId     String
-  provider      String
-  msisdn        String
-  amountUgx     Int
-  currency      String   @default("UGX")
-  status        String   @default("initiated")
-  providerRef   String?
-  failureCode   String   @default("")
-  failureReason String   @default("")
-  manual        Boolean  @default(false)
-  // Something an admin has to look at (late or duplicate payment, no matching application). Cleared with followUpResolvedAt.
-  followUp      String   @default("")
-  followUpResolvedAt DateTime?
-  expiresAt     DateTime
-  lastCheckedAt DateTime?
-  settledAt     DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @default(now()) @updatedAt
-
-  events MomoPaymentEvent[]
-
-  @@index([status, createdAt])
-  @@index([applicationId])
-  @@index([sessionId, createdAt])
-  @@index([provider, status])
-  @@index([followUp, followUpResolvedAt])
-}
-
-// Append-only log of everything that touched a payment: our request, provider callbacks, status checks, admin actions.
-model MomoPaymentEvent {
-  id        String   @id @default(cuid())
-  paymentId String
-  payment   MomoPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  type      String
-  actor     String   @default("system")
-  detail    String   @default("")
-  createdAt DateTime @default(now())
-
-  @@index([paymentId, createdAt])
-}
-
 
 // ---------------------------------------------------------------------------
 // Mobile app releases (Admin → Mobile app): the APK files people download from the website and the in-app update prompt.

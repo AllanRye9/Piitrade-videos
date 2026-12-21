@@ -2,9 +2,6 @@
 
 export const formatNumber = (n: number): string => n.toLocaleString();
 
-/** "UGX 5,000" */
-export const ugx = (n: number): string => `UGX ${n.toLocaleString()}`;
-
 /** "13 Sep"; empty when there is no date. */
 export const shortDay = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 

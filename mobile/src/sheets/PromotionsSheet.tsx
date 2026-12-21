@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api';
-import type { MomoNetwork, PromotionApplication, PromotionConfig, PromotionDetail, PromotionStatus } from '../types';
+import type { PromotionApplication, PromotionConfig, PromotionDetail, PromotionStatus } from '../types';
 import Sheet from '../components/Sheet';
-import { Button, ErrorText, Icon, SectionLabel, TextField } from '../components/ui';
+import { Button, ErrorText, SectionLabel, TextField } from '../components/ui';
 import { useApp } from '../state/AppContext';
 import { colors, radius, space } from '../theme';
 import { errorMessage } from '../lib/errors';
-import { dayTime, shortDay, ugx } from '../lib/format';
+import { dayTime, shortDay } from '../lib/format';
 
 
 const STATUS: Record<PromotionStatus, { label: string; color: string }> = {
@@ -28,7 +28,7 @@ const statusInfo = (s: string): { label: string; color: string } => (STATUS as R
 function nextStep(a: PromotionApplication): string {
   switch (a.status) {
     case 'pending_review': return 'We will review it and tell you here.';
-    case 'approved': return `Pay ${ugx(a.feeUgx)}${a.pointsCost ? ` or ${a.pointsCost.toLocaleString()} points` : ''} by ${dayTime(a.payBy)}.`;
+    case 'approved': return `Pay ${points(a.pointsCost)} by ${dayTime(a.payBy)}.`;
     case 'rejected': return a.reviewNote || 'It was not approved.';
     case 'active': return `Live until ${shortDay(a.endsAt)} · ${a.clicks.toLocaleString()} click${a.clicks === 1 ? '' : 's'} so far.`;
     case 'suspended': return 'Paused by the Piitrade team. The time paused is added back when it resumes.';
@@ -38,17 +38,11 @@ function nextStep(a: PromotionApplication): string {
   }
 }
 
-/** A convenience only: the person still chooses the network. */
-function guessNetwork(phone: string): MomoNetwork | null {
-  const d = phone.replace(/\D/g, '').replace(/^256/, '').replace(/^0/, '');
-  if (/^7[678]/.test(d)) return 'mtn';
-  if (/^7[05]/.test(d)) return 'airtel';
-  return null;
-}
+const points = (n: number) => `${n.toLocaleString()} point${n === 1 ? '' : 's'}`;
 
 type View_ = { name: 'list' } | { name: 'new' } | { name: 'detail'; id: string };
 
-/** Apply to have a product promoted, follow the application, and pay the fee (mobile money or points). */
+/** Apply to have a product promoted, follow the application, and pay for it with your points. */
 export default function PromotionsSheet() {
   const { closeSheet } = useApp();
   const [view, setView] = useState<View_>({ name: 'list' });
@@ -71,7 +65,7 @@ export default function PromotionsSheet() {
         {view.name === 'list' && <List apps={apps} config={config} error={error} onNew={() => setView({ name: 'new' })} onOpen={(id) => setView({ name: 'detail', id })} />}
         {view.name === 'new' && config && <NewApplication config={config} onDone={(id) => setView({ name: 'detail', id })} />}
         {view.name === 'new' && !config && <ActivityIndicator color={colors.textMuted} style={{ marginTop: 30 }} />}
-        {view.name === 'detail' && <Detail id={view.id} config={config} />}
+        {view.name === 'detail' && <Detail id={view.id} />}
       </ScrollView>
     </Sheet>
   );
@@ -81,7 +75,7 @@ function List({ apps, config, error, onNew, onOpen }: { apps: PromotionApplicati
   return (
     <>
       <Text style={styles.intro}>
-        Have a product from a partner shop shown first in product search. Apply, wait for approval, then pay with MTN or Airtel mobile money{config?.points.enabled ? ' — or with your points' : ''}.
+        Have a product from a partner shop shown first in product search. Apply, wait for approval, then pay with the points you earn when shops sell products from your videos.
       </Text>
       {config && !config.enabled ? <Text style={styles.paused}>Promotions are paused right now. Please check back later.</Text> : <Button title="New application" icon="add" onPress={onNew} />}
       <ErrorText>{error}</ErrorText>
@@ -136,43 +130,23 @@ function NewApplication({ config, onDone }: { config: PromotionConfig; onDone: (
             {!!p.description && <Text style={styles.sub}>{p.description}</Text>}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.price}>{ugx(p.feeUgx)}</Text>
-            {p.pointsCost > 0 && config.points.enabled && <Text style={styles.sub}>or {p.pointsCost.toLocaleString()} points</Text>}
+            <Text style={styles.price}>{p.pointsCost > 0 ? points(p.pointsCost) : 'Free'}</Text>
           </View>
         </Pressable>
       ))}
-      <Text style={styles.hint}>You pay only after we approve it. Nothing is charged now.</Text>
+      <Text style={styles.hint}>You pay only after we approve it. No points are used now.</Text>
       <ErrorText>{error}</ErrorText>
       <Button title="Send application" busy={busy} disabled={!url.trim() || name.trim().length < 3 || !pkg} onPress={submit} />
     </>
   );
 }
 
-function Detail({ id, config }: { id: string; config: PromotionConfig | null }) {
+function Detail({ id }: { id: string }) {
   const [d, setD] = useState<PromotionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [network, setNetwork] = useState<MomoNetwork | null>(null);
-  const [phone, setPhone] = useState('');
-  const checking = useRef(false);
 
   useEffect(() => { api.getPromotion(id).then(setD).catch((e) => setError(errorMessage(e, 'Could not load this application'))); }, [id]);
-
-  const open = d?.payments.find((p) => p.status === 'pending' || p.status === 'initiated');
-  const refresh = useCallback(async () => {
-    if (checking.current) return;
-    checking.current = true;
-    try { setD(await api.refreshPromotion(id)); } catch { /* the next check will try again */ } finally { checking.current = false; }
-  }, [id]);
-  // While a payment is waiting for the PIN on the phone, ask the server every few seconds.
-  useEffect(() => {
-    if (!open) return;
-    const t = setInterval(refresh, 5000);
-    return () => clearInterval(t);
-  }, [open?.id, refresh]);
-
-  const networks = (['mtn', 'airtel'] as const).filter((n) => config?.networks[n]);
-  const chosen = network ?? guessNetwork(phone) ?? networks[0] ?? null;
 
   async function run(key: string, fn: () => Promise<PromotionDetail>) {
     setBusy(key);
@@ -182,7 +156,7 @@ function Detail({ id, config }: { id: string; config: PromotionConfig | null }) 
 
   if (!d) return error ? <ErrorText>{error}</ErrorText> : <ActivityIndicator color={colors.textMuted} style={{ marginTop: 30 }} />;
   const a = d.application;
-  const canCancel = (a.status === 'pending_review' || a.status === 'approved') && !open;
+  const canCancel = a.status === 'pending_review' || a.status === 'approved';
 
   return (
     <>
@@ -197,72 +171,25 @@ function Detail({ id, config }: { id: string; config: PromotionConfig | null }) 
 
       {a.status === 'approved' && (
         <>
-          {open ? (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Approve on your phone</Text>
-              <Text style={styles.sub}>We sent a request to {open.phone} for {ugx(open.amountUgx)}. Enter your mobile-money PIN to approve it. This page updates by itself.</Text>
-              <Button title="I approved it" variant="secondary" onPress={refresh} />
-              <Text style={styles.ref}>Reference {open.ref} · expires {dayTime(open.expiresAt)}</Text>
-            </View>
-          ) : (
-            <>
-              <SectionLabel>Pay with mobile money</SectionLabel>
-              {networks.length === 0 ? (
-                <Text style={styles.hint}>Mobile money is not available right now.</Text>
-              ) : (
-                <View style={styles.card}>
-                  <View style={styles.chips}>
-                    {networks.map((n) => (
-                      <Pressable key={n} onPress={() => setNetwork(n)} style={[styles.chip, chosen === n && styles.chipOn]}>
-                        <Text style={[styles.chipText, chosen === n && { color: colors.text }]}>{n === 'mtn' ? 'MTN MoMo' : 'Airtel Money'}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  <TextField label="Phone number" value={phone} onChangeText={setPhone} placeholder="0772 123 456" keyboardType="phone-pad" maxLength={18} />
-                  <Button title={`Pay ${ugx(a.feeUgx)}`} busy={busy === 'momo'} disabled={!chosen || phone.replace(/\D/g, '').length < 9} onPress={() => run('momo', () => api.payPromotionWithMomo(id, chosen as MomoNetwork, phone))} />
-                </View>
-              )}
-              {config?.points.enabled && a.pointsCost > 0 && (
-                <>
-                  <SectionLabel>Or use points</SectionLabel>
-                  <View style={styles.card}>
-                    <Text style={styles.sub}>
-                      {d.points.canPay
-                        ? `You have ${d.points.available.toLocaleString()} points. This uses ${a.pointsCost.toLocaleString()}.`
-                        : d.points.available < d.points.redeemThreshold
-                          ? `Points can be used once you have ${d.points.redeemThreshold.toLocaleString()}. You have ${d.points.available.toLocaleString()}.`
-                          : `This needs ${a.pointsCost.toLocaleString()} points. You have ${d.points.available.toLocaleString()}.`}
-                    </Text>
-                    <Button
-                      title={`Use ${a.pointsCost.toLocaleString()} points`}
-                      variant="secondary"
-                      disabled={!d.points.canPay}
-                      busy={busy === 'points'}
-                      onPress={() => Alert.alert('Use points?', `${a.pointsCost.toLocaleString()} points will be used and the promotion goes live right away.`, [
-                        { text: 'Not now', style: 'cancel' },
-                        { text: 'Use points', onPress: () => run('points', () => api.payPromotionWithPoints(id)) },
-                      ])}
-                    />
-                  </View>
-                </>
-              )}
-            </>
-          )}
-        </>
-      )}
-
-      {d.payments.filter((p) => p.status !== 'pending' && p.status !== 'initiated').length > 0 && (
-        <>
-          <SectionLabel>Payment attempts</SectionLabel>
-          {d.payments.filter((p) => p.status !== 'pending' && p.status !== 'initiated').map((p) => (
-            <View key={p.id} style={styles.event}>
-              <Icon name={p.status === 'successful' ? 'checkmark-circle' : 'close-circle'} size={18} color={p.status === 'successful' ? colors.success : colors.danger} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.eventTitle}>{ugx(p.amountUgx)} · {p.provider === 'airtel' ? 'Airtel' : 'MTN'} {p.phone}</Text>
-                <Text style={styles.sub}>{p.status === 'successful' ? 'Received' : p.failureReason || p.status}{' · '}{dayTime(p.createdAt)}</Text>
-              </View>
-            </View>
-          ))}
+          <SectionLabel>Pay with points</SectionLabel>
+          <View style={styles.card}>
+            <Text style={styles.sub}>
+              {d.points.canPay
+                ? `You have ${d.points.available.toLocaleString()} points. This uses ${points(a.pointsCost)}.`
+                : d.points.available < d.points.redeemThreshold
+                  ? `Points can be used once you have ${d.points.redeemThreshold.toLocaleString()}. You have ${d.points.available.toLocaleString()}.`
+                  : `This needs ${points(a.pointsCost)}. You have ${d.points.available.toLocaleString()}.`}
+            </Text>
+            <Button
+              title={`Use ${points(a.pointsCost)}`}
+              disabled={!d.points.canPay}
+              busy={busy === 'points'}
+              onPress={() => Alert.alert('Use points?', `${points(a.pointsCost)} will be used and the promotion goes live right away.`, [
+                { text: 'Not now', style: 'cancel' },
+                { text: 'Use points', onPress: () => run('points', () => api.payPromotionWithPoints(id)) },
+              ])}
+            />
+          </View>
         </>
       )}
 
@@ -304,10 +231,6 @@ const styles = StyleSheet.create({
   pack: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: 'transparent' },
   packOn: { borderColor: colors.brand },
   price: { color: colors.text, fontSize: 15, fontWeight: '800' },
-  chips: { flexDirection: 'row', gap: space.sm },
-  chip: { flex: 1, paddingVertical: space.md, borderRadius: radius.pill, backgroundColor: colors.surfaceHigh, alignItems: 'center', borderWidth: 1, borderColor: 'transparent' },
-  chipOn: { borderColor: colors.brand },
-  chipText: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
   event: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   eventTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand, marginTop: 6 },

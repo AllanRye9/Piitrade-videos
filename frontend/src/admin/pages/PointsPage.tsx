@@ -27,12 +27,13 @@ function Rules() {
   const { data, loading, error, reload } = useFetch(() => adminApi.getSettings(), []);
   const [rw, setRw] = useState<SiteSettings['rewards'] | null>(null);
   const [pr, setPr] = useState<SiteSettings['promotions'] | null>(null);
+  const [ci, setCi] = useState<SiteSettings['checkIn'] | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { if (data) { setRw(data.settings.rewards); setPr(data.settings.promotions); } }, [data]);
+  useEffect(() => { if (data) { setRw(data.settings.rewards); setPr(data.settings.promotions); setCi(data.settings.checkIn); } }, [data]);
   const edit = can('settings.edit');
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!rw || !pr) return null;
+  if (!rw || !pr || !ci) return null;
   const num = (v: string) => (v === '' ? 0 : Number(v));
   const field = (label: string, key: keyof SiteSettings['rewards'], hint: string, min = 0) => (
     <Field label={label} hint={hint}><input type="number" min={min} step="any" disabled={!edit} value={rw[key] as number} onChange={(e) => setRw({ ...rw, [key]: num(e.target.value) })} className={inputCls} /></Field>
@@ -41,7 +42,7 @@ function Rules() {
     <form className="space-y-6 max-w-3xl" onSubmit={async (e) => {
       e.preventDefault();
       setSaving(true);
-      try { await adminApi.saveSettings({ rewards: rw, promotions: pr }); toast('Saved'); reload(); } catch (err) { toast(errorMessage(err, 'Could not save'), 'error'); } finally { setSaving(false); }
+      try { await adminApi.saveSettings({ rewards: rw, promotions: pr, checkIn: ci }); toast('Saved'); reload(); } catch (err) { toast(errorMessage(err, 'Could not save'), 'error'); } finally { setSaving(false); }
     }}>
       <Card className="p-5 space-y-4">
         <h2 className="text-white font-semibold">How creators earn points</h2>
@@ -54,17 +55,23 @@ function Rules() {
         </div>
       </Card>
       <Card className="p-5 space-y-4">
-        <h2 className="text-white font-semibold">Using points and paying for promotions</h2>
+        <h2 className="text-white font-semibold">Daily check-in</h2>
+        <Toggle label="Daily check-in is on" hint="Signed-in creators tap Check in once a day (Kampala time) and earn points at once. Missing a day restarts the streak." checked={ci.enabled} onChange={(v) => setCi({ ...ci, enabled: v })} disabled={!edit} />
+        <div className="grid sm:grid-cols-3 gap-4">
+          <Field label="Points per day"><input type="number" min={0} max={100} disabled={!edit} value={ci.dailyPoints} onChange={(e) => setCi({ ...ci, dailyPoints: num(e.target.value) })} className={inputCls} /></Field>
+          <Field label="Streak length (days)" hint="Every this many days in a row earns the bonus. 0 = no bonus."><input type="number" min={0} max={60} disabled={!edit} value={ci.streakDays} onChange={(e) => setCi({ ...ci, streakDays: num(e.target.value) })} className={inputCls} /></Field>
+          <Field label="Streak bonus (points)"><input type="number" min={0} max={1000} disabled={!edit} value={ci.streakBonus} onChange={(e) => setCi({ ...ci, streakBonus: num(e.target.value) })} className={inputCls} /></Field>
+        </div>
+      </Card>
+      <Card className="p-5 space-y-4">
+        <h2 className="text-white font-semibold">Using points to buy promotions</h2>
         <div className="grid sm:grid-cols-2 gap-4">
           {field('Points needed before they can be used', 'redeemThreshold', 'A creator must have at least this many usable points, and enough to cover the price, to pay with points.')}
           <Field label="Hours to pay after approval" hint="After this the application lapses."><input type="number" min={1} max={720} disabled={!edit} value={pr.payWindowHours} onChange={(e) => setPr({ ...pr, payWindowHours: num(e.target.value) })} className={inputCls} /></Field>
           <Field label="Applications waiting per person" hint="Stops one person filling the review queue."><input type="number" min={1} max={50} disabled={!edit} value={pr.maxOpenPerUser} onChange={(e) => setPr({ ...pr, maxOpenPerUser: num(e.target.value) })} className={inputCls} /></Field>
         </div>
         <div className="space-y-1">
-          <Toggle label="Product promotion is open" hint="When off, nobody can apply or pay. Live promotions keep running." checked={pr.enabled} onChange={(v) => setPr({ ...pr, enabled: v })} disabled={!edit} />
-          <Toggle label="Allow paying with points" checked={pr.allowPoints} onChange={(v) => setPr({ ...pr, allowPoints: v })} disabled={!edit} />
-          <Toggle label="Accept MTN Mobile Money" checked={pr.mtn} onChange={(v) => setPr({ ...pr, mtn: v })} disabled={!edit} />
-          <Toggle label="Accept Airtel Money" checked={pr.airtel} onChange={(v) => setPr({ ...pr, airtel: v })} disabled={!edit} />
+          <Toggle label="Product promotion is open" hint="When off, nobody can apply or pay with points. Live promotions keep running." checked={pr.enabled} onChange={(v) => setPr({ ...pr, enabled: v })} disabled={!edit} />
         </div>
       </Card>
       {edit && <Button type="submit" variant="primary" loading={saving}>Save changes</Button>}

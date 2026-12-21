@@ -38,6 +38,20 @@ export default function MoreSheet({ video, onDeleted }: { video: Video; onDelete
     }
   }
 
+  async function notInterested() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await api.notInterested(video.id);
+      onDeleted?.(); // drops it from the list on screen
+      closeSheet();
+    } catch (e) {
+      setFailMessage(errorMessage(e, ''));
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
   async function report(reason: (typeof REASONS)[number]['id']) {
     setBusy(true);
     setFailed(false);
@@ -72,6 +86,13 @@ export default function MoreSheet({ video, onDeleted }: { video: Video; onDelete
             <Text style={[styles.itemText, { color: colors.danger }]}>Delete my video</Text>
           </Pressable>
         )}
+        {step === 'menu' && !video.uploader?.isOwn && (
+          <Pressable style={[styles.item, busy && { opacity: 0.5 }]} disabled={busy} onPress={notInterested}>
+            <Icon name="eye-off-outline" />
+            <Text style={styles.itemText}>Not interested</Text>
+          </Pressable>
+        )}
+        {step === 'menu' && !video.uploader?.isOwn && failed && <Text style={styles.err}>{failMessage || 'Could not save that — try again.'}</Text>}
         {step === 'menu' && !video.uploader?.isOwn && (
           <Pressable style={styles.item} onPress={() => requireAuth('Sign in to report a video.', () => setStep('report'))}>
             <Icon name="flag-outline" color={colors.danger} />

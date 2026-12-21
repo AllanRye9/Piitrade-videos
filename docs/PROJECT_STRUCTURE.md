@@ -13,7 +13,7 @@ behaviour (every test, typecheck and build gave the same result before and after
 | `lib/feed/` | `feedRank` (shared trending score), `personalization` (For You ranking, pure), `interests` (per-session taste profile, watch learning, "Not interested"), `guardrail`, `hashtags` |
 | `lib/search/` | `aiSearch`, `searchSites`, `marketplace`, `piitrade`, `listingSpec`, `phash`, `frameSearch` |
 | `lib/shops/` | `sites`, `partners`, `attribution`, `shoppable`, `videoProducts`, `embedOrigins`, `embedPages` (permalink/embed pages, SEO) |
-| `lib/rewards/`, `lib/momo/` | points, promotions, payouts and background jobs; MTN and Airtel mobile money |
+| `lib/rewards/` | points, promotions (bought with points only) and background jobs. There is no payment or cash-payout code |
 | `lib/uploads/` | resumable upload staging |
 | `routes/`, `routes/admin/`, `middleware/` | HTTP layer. `routes/videos/` is `/api/videos`, one file per concern (`feed`, `detail`, `upload`, `actions`, `comments`, shared helpers in `shared`, assembled in `index`; order matters, see `index.ts`); watch events arrive at `routes/events.ts` |
 
@@ -25,7 +25,7 @@ behaviour (every test, typecheck and build gave the same result before and after
 | `lib/` | `api` (all requests, 30 s timeout), `apiBase`, `config`, `siteConfig`, `types`, `normalize/` (defensive response parsing), `errors`, `format`, `analytics`, `visitTracking`, `soundPreference`, `chunkUpload`, `deviceCut`, `frameStandard`, `usePagedVideos`, `useDebounced` |
 | `features/feed/` | `VideoCard`, `VideoFeed`, `VideoMoreSheet`, `VideoPermalinkPage`, `WatchPage` + `WatchRoute` + `watch/` (hooks and panels), `HashtagPage`, `CommentModal`, `DesktopCommentsPanel`, `GuestNudge`, `guestPrompt`, `videoWatermark` |
 | `features/discover/` | `DiscoverPage` (Trending/New tabs, search, hashtags), `VideoGrid`, `SearchResults` |
-| `features/upload/` | `UploadModal`, `UploadStatus`, `VideoTrimmer`, `VideoEditor`, `editModel`, `timeInput`, `AudioPanel`, `uploadManager`, `useAudioSync` |
+| `features/upload/` | `UploadModal`, `CameraRecorder`, `UploadStatus`, `VideoTrimmer`, `VideoEditor`, `editModel`, `timeInput`, `AudioPanel`, `uploadManager`, `useAudioSync` |
 | `features/search/` | `SearchResultsPanel`, `CropOverlay` |
 | `features/products/` | `ProductsPanel`, `ProductsEditor`, `ProductChips`, `SavedItemsPanel`, `productLogic` |
 | `features/account/` | `AccountPage`, `ProfilePage`, `ProfileSettings` (incl. "Reset recommendations"), `AuthGate`, `SignInDialog`, `NotificationsPanel`, `PartnersPage`, `profileStore`, `profileActivity` |

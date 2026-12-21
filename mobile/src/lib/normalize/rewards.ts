@@ -1,11 +1,11 @@
 import type {
+  CheckInState,
   PointEntry,
   PointsSummary,
   PromotionApplication,
   PromotionConfig,
   PromotionDetail,
   PromotionPackage,
-  PromotionPayment,
 } from '../../types';
 import { bool, collect, isObj, normalizeCursor, num, oneOf, rows, str, strOrNull, timestamp } from './primitives';
 
@@ -31,6 +31,19 @@ function normalizePointEntry(e: unknown): PointEntry | null {
 
 export const normalizePointEntries = (raw: unknown): PointEntry[] => collect(raw, normalizePointEntry, (e) => e.id);
 
+export function normalizeCheckIn(raw: unknown): CheckInState {
+  const r = isObj(raw) ? raw : {};
+  const rules = isObj(r.rules) ? r.rules : {};
+  return {
+    enabled: bool(r.enabled),
+    checkedInToday: bool(r.checkedInToday),
+    streak: num(r.streak),
+    nextPoints: num(r.nextPoints),
+    daysToBonus: num(r.daysToBonus),
+    rules: { dailyPoints: num(rules.dailyPoints), streakDays: num(rules.streakDays), streakBonus: num(rules.streakBonus) },
+  };
+}
+
 /** Never throws: a missing balance/rules block becomes zeros so the Points sheet always renders. */
 export function normalizePointsSummary(raw: unknown): PointsSummary {
   const r = isObj(raw) ? raw : {};
@@ -41,6 +54,7 @@ export function normalizePointsSummary(raw: unknown): PointsSummary {
     balance: { available: num(b.available), pending: num(b.pending), lifetimeEarned: num(b.lifetimeEarned), lifetimeSpent: num(b.lifetimeSpent) },
     rules: { redeemThreshold: num(rules.redeemThreshold), holdDays: num(rules.holdDays), minPointsPerSale: num(rules.minPointsPerSale), unitsPerPoint: num(rules.unitsPerPoint, 1) },
     canRedeem: bool(r.canRedeem),
+    checkIn: normalizeCheckIn(r.checkIn),
     entries: normalizePointEntries(r.entries),
     nextCursor: normalizeCursor(r.nextCursor),
   };
@@ -48,24 +62,21 @@ export function normalizePointsSummary(raw: unknown): PointsSummary {
 
 // ------------------------------------------------------------------ promotions
 const PROMOTION_STATUSES = ['pending_review', 'approved', 'rejected', 'active', 'suspended', 'completed', 'cancelled', 'lapsed'] as const;
-const PAYMENT_STATUSES = ['initiated', 'pending', 'successful', 'failed', 'expired', 'cancelled'] as const;
-const PAID_WITH = ['momo', 'points', 'free', 'manual'] as const;
+const PAID_WITH = ['points', 'free'] as const;
 
 function normalizePackage(raw: unknown): PromotionPackage | null {
   if (!isObj(raw)) return null;
   const id = str(raw.id).trim();
   if (!id) return null;
-  return { id, name: str(raw.name, 'Package'), description: str(raw.description), durationDays: num(raw.durationDays), feeUgx: num(raw.feeUgx), pointsCost: num(raw.pointsCost) };
+  return { id, name: str(raw.name, 'Package'), description: str(raw.description), durationDays: num(raw.durationDays), pointsCost: num(raw.pointsCost) };
 }
 
 export function normalizePromotionConfig(raw: unknown): PromotionConfig {
   const r = isObj(raw) ? raw : {};
-  const networks = isObj(r.networks) ? r.networks : {};
   const points = isObj(r.points) ? r.points : {};
   return {
     enabled: r.enabled === undefined ? true : bool(r.enabled),
     packages: collect(r.packages, normalizePackage),
-    networks: { mtn: bool(networks.mtn), airtel: bool(networks.airtel) },
     points: { enabled: bool(points.enabled), redeemThreshold: num(points.redeemThreshold) },
     payWindowHours: num(r.payWindowHours),
   };
@@ -85,7 +96,6 @@ export function normalizePromotionApplication(raw: unknown): PromotionApplicatio
     productUrl: str(raw.productUrl),
     shop: isObj(raw.shop) ? { name: str(raw.shop.name), slug: str(raw.shop.slug) } : null,
     package: normalizePackage(raw.package),
-    feeUgx: num(raw.feeUgx),
     pointsCost: num(raw.pointsCost),
     payBy: strOrNull(raw.payBy),
     paidWith: oneOf(PAID_WITH, raw.paidWith) ?? null,
@@ -100,23 +110,6 @@ export function normalizePromotionApplication(raw: unknown): PromotionApplicatio
 
 export const normalizePromotionApplications = (raw: unknown): PromotionApplication[] =>
   collect(raw, normalizePromotionApplication, (a) => a.id);
-
-function normalizePayment(raw: unknown): PromotionPayment | null {
-  if (!isObj(raw)) return null;
-  const id = str(raw.id).trim();
-  if (!id) return null;
-  return {
-    id,
-    ref: str(raw.ref),
-    provider: str(raw.provider),
-    phone: str(raw.phone),
-    amountUgx: num(raw.amountUgx),
-    status: (oneOf(PAYMENT_STATUSES, raw.status) ?? 'failed') as PromotionPayment['status'],
-    failureReason: str(raw.failureReason),
-    expiresAt: timestamp(raw.expiresAt),
-    createdAt: timestamp(raw.createdAt),
-  };
-}
 
 /** `null` when there is no usable application in the response; the API layer turns that into a readable error. */
 export function normalizePromotionDetail(raw: unknown): PromotionDetail | null {
@@ -134,11 +127,7 @@ export function normalizePromotionDetail(raw: unknown): PromotionDetail | null {
       detail: str(e.detail),
       createdAt: timestamp(e.createdAt),
     })),
-    payments: collect(r.payments, normalizePayment),
     points: { available: num(points.available), redeemThreshold: num(points.redeemThreshold), canPay: bool(points.canPay) },
   };
-  const payment = normalizePayment(r.payment);
-  if (payment) detail.payment = payment;
-  if (r.unconfirmed !== undefined) detail.unconfirmed = bool(r.unconfirmed);
   return detail;
 }

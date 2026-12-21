@@ -1,7 +1,20 @@
 # Change history (newest first)
 
+## Dec 2026 — Daily check-in points
+- New way to earn: **daily check-in with streak bonus** (1 point a day, +5 on every 7th consecutive day, Kampala day). `lib/rewards/checkin.ts`, `GET|POST /api/points/check-in`, `checkIn` on `GET /api/points`, settings `checkIn`, admin controls on Points, mobile check-in card in the Points sheet.
+- Migration `20261221000000_daily_check_in` adds `PointEntry.dayKey` / `streak` and a unique index on `(sessionId, dayKey)`.
+- Backend tests 295/295, frontend 45/45, mobile 15 + 40, root 29/29.
+
+## Dec 2026 — Points-only rewards
+- Mobile money (MTN/Airtel), the legacy cash payout ledger and the cash commission are **removed** everywhere: backend (`lib/momo`, `lib/rewards/payments.ts`, payment routes and callbacks, `/api/attribution/earnings`, payouts admin API, `commissionPct`, `feeUgx`, payment settings and env vars), admin (Payments and Old cash payouts pages, fee fields, network switches, cash columns on Attribution/Shops), web privacy text, and the mobile app (mobile-money payment UI, unused `EarningsSheet`, dead `safeData.ts`).
+- Promotion packages and applications are priced in **points**; approving sets the points price (0 = free, goes live at once); the applicant pays with points only.
+- Migration `20261220000000_points_only` drops `MomoPayment`, `MomoPaymentEvent`, `PayoutEntry` and the removed columns, and strips the retired admin permissions (`payments.*`, `payouts.*`). It is destructive: export those tables first if they hold real records.
+- Backend tests 288/288, frontend 45/45, mobile 15 + 40.
+
 ## Dec 2026 — Record from camera
 - The upload dialog (+ button) has **Record with camera**: in-app recorder (`features/upload/CameraRecorder.tsx`) using getUserMedia + MediaRecorder, front/back switch, live timer, auto-stop at the 60 s limit, review with Retake / Use video. The recording goes through the normal trim/edit/upload flow (MP4 where supported, else WebM).
+- **Mobile parity:** home screen tabs Latest / For You / Trending, More → Not interested, Settings → Reset recommendations, and Record with camera in the upload sheet (`app.json` now allows `RECORD_AUDIO` and sets camera/microphone permission texts). Mobile typecheck is clean and its tests pass.
+- **For You first-load fix:** feed loads (web and mobile) retry once after 700 ms before showing "Try again"; the web error button now reloads the current tab instead of always Latest; the search box's empty-query report on page open no longer reloads/overwrites the feed.
 - Hidden where the browser can't record; Android manifest gained CAMERA / RECORD_AUDIO permissions.
 
 ## December 2026 — speed, fixes, finished features, For You

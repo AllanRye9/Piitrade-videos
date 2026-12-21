@@ -1,5 +1,12 @@
 # Video pipeline: frame standard, editing, screenshot search
 
+## 0. Recording in the web app
+The upload dialog's **Record with camera** (`frontend/src/features/upload/CameraRecorder.tsx`) uses `getUserMedia` +
+`MediaRecorder`: front/back camera, live timer, automatic stop at 60 s, Retake / Use video. The result is wrapped in a
+`File` (`recording-YYYYMMDD-HHMMSS.mp4|webm`; MP4 when the browser can, else WebM) and goes through the same
+trim → edit → upload path as a picked file. Needs HTTPS (or localhost) and camera + microphone permission; the button is
+hidden when the browser can't record. The Android shell declares `CAMERA`, `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS`.
+
 ## 1. Frame standard (`backend/src/lib/video/videoStandard.ts`)
 Every stored video is held to one standard, whatever the phone produced:
 * fits inside **1080×1920** (portrait/square) or **1920×1080** (landscape) — larger frames (4K/8K) are shrunk, smaller

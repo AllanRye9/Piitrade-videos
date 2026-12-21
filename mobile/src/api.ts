@@ -1,4 +1,4 @@
-import type { Video, Comment, AccountSummary, PromotionDetail, MomoNetwork, ProductPin, SiteConfig, Earnings } from './types';
+import type { Video, Comment, AccountSummary, PromotionDetail, ProductPin, SiteConfig } from './types';
 import { fetchWithTimeout, isNetworkError } from './lib/net';
 import { setOffline } from './state/network';
 import { API_BASE } from './config';
@@ -14,6 +14,7 @@ import {
   normalizeMarketplaceResponse,
   normalizeNotifications,
   normalizePins,
+  normalizeCheckIn,
   normalizePointsSummary,
   normalizePromotionApplications,
   normalizePromotionConfig,
@@ -147,6 +148,12 @@ export const api = {
   // Responses are normalised (lib/normalize): lists are always arrays of complete rows, so a partial or malformed row
   // from the server can never crash the feed, Trending, New videos, search or a hashtag page.
   listVideos: (cursor?: string | null) => request<unknown>(withCursor('/api/videos', cursor)).then(videoPage),
+  /** Personalised feed: ranked for this viewer from what they like, save, follow and watch. No paging. */
+  getForYouVideos: () => request<unknown>('/api/videos/for-you').then(videoList),
+  /** Tells the For You feed to stop showing this video and to learn from it. */
+  notInterested: (id: string) => request<{ dismissed: boolean }>(`/api/videos/${id}/not-interested`, { method: 'POST' }),
+  /** Erases what the For You feed has learned about this viewer. */
+  resetRecommendations: () => request<{ reset: boolean }>('/api/videos/for-you/interests', { method: 'DELETE' }),
   getTrendingVideos: () => request<unknown>('/api/videos/trending').then(videoList),
   searchVideos: (q: string) => request<unknown>(`/api/videos/search?q=${encodeURIComponent(q)}`).then(videoList),
   getHashtagVideos: (tag: string, cursor?: string | null) =>
@@ -179,7 +186,7 @@ export const api = {
   sendEvents: (events: unknown[]) =>
     request<{ accepted: number }>('/api/events', json('POST', { events })),
   getPoints: (cursor?: string | null) => request<unknown>(withCursor('/api/points', cursor)).then(normalizePointsSummary),
-  getEarnings: () => request<Earnings>('/api/attribution/earnings'),
+  checkInToday: () => request<{ earned: number; note: string; state: unknown }>('/api/points/check-in', { method: 'POST' }).then((r) => ({ earned: Number(r.earned) || 0, state: normalizeCheckIn(r.state) })),
   getPromotionConfig: () => request<unknown>('/api/promotions/config').then(normalizePromotionConfig),
   listPromotions: () => request<unknown>('/api/promotions').then(promotionList),
   getPromotion: (id: string) => request<unknown>(`/api/promotions/${id}`).then(asPromotionDetail),
@@ -187,10 +194,6 @@ export const api = {
     request<unknown>('/api/promotions', json('POST', body)).then(asPromotionDetail),
   cancelPromotion: (id: string) => request<unknown>(`/api/promotions/${id}/cancel`, { method: 'POST' }).then(asPromotionDetail),
   payPromotionWithPoints: (id: string) => request<unknown>(`/api/promotions/${id}/pay/points`, { method: 'POST' }).then(asPromotionDetail),
-  payPromotionWithMomo: (id: string, network: MomoNetwork, phone: string) =>
-    request<unknown>(`/api/promotions/${id}/pay/momo`, json('POST', { network, phone })).then(asPromotionDetail),
-  /** "I approved it on my phone": asks the server to check with MTN/Airtel now. */
-  refreshPromotion: (id: string) => request<unknown>(`/api/promotions/${id}/refresh`, { method: 'POST' }).then(asPromotionDetail),
   getConfig: () => request<SiteConfig>('/api/config'),
   getSites: () => request<unknown>('/api/marketplace/sites').then(siteList),
   getMyProducts: (videoId: string) => request<unknown>(`/api/videos/${videoId}/products`).then(pinList),

@@ -11,7 +11,7 @@ import { probeDuration } from '../lib/deviceCut';
 import EditTools from '../components/EditTools';
 import { buildEditsPayload, defaultEdit, fitTextsToLength, isUnedited, outputSeconds, rebaseEdit } from '../lib/editModel';
 import type { EditState } from '../lib/editModel';
-import { PickedVideo, pickVideo } from '../lib/pickers';
+import { PickedVideo, pickVideo, recordVideo } from '../lib/pickers';
 import { useApp } from '../state/AppContext';
 import { UploadDraft, isUploadBusy, startUpload } from '../state/uploads';
 import { colors, radius, space } from '../theme';
@@ -76,9 +76,18 @@ export default function UploadSheet({ draft }: { draft?: UploadDraft }) {
   }, [draft]);
 
   async function choose() {
+    return load(pickVideo);
+  }
+
+  /** Records with the camera, then continues exactly like a gallery pick (trim, edit, post). */
+  async function record() {
+    return load(() => recordVideo(MAX_VIDEO_SECONDS));
+  }
+
+  async function load(source: () => Promise<PickedVideo | null>) {
     setError(null);
     try {
-      const v = await pickVideo();
+      const v = await source();
       if (!v) return;
       // The gallery doesn't always report the length; read it from the video itself so a long one gets the trimmer.
       const duration = v.duration ?? (await probeDuration(v.uri));
@@ -151,6 +160,7 @@ export default function UploadSheet({ draft }: { draft?: UploadDraft }) {
     <Sheet title={needsTrim ? 'Trim your video' : 'New video'} onClose={closeSheet} maxHeight={0.94} fill>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {!picked ? (
+          <>
           <Pressable onPress={choose} style={styles.drop} accessibilityRole="button" accessibilityLabel="Choose a video">
             <View style={styles.dropIcon}>
               <Icon name="videocam" size={32} color={colors.brandSoft} />
@@ -158,6 +168,11 @@ export default function UploadSheet({ draft }: { draft?: UploadDraft }) {
             <Text style={styles.dropTitle}>Choose a video</Text>
             <Text style={styles.dropSub}>Up to {MAX_VIDEO_SECONDS} seconds · longer clips can be trimmed</Text>
           </Pressable>
+          <Pressable onPress={record} style={styles.recordBtn} accessibilityRole="button" accessibilityLabel="Record with camera">
+            <Icon name="camera" size={20} color={colors.text} />
+            <Text style={styles.recordText}>Record with camera</Text>
+          </Pressable>
+          </>
         ) : (
           <>
             <View>
@@ -252,6 +267,8 @@ const styles = StyleSheet.create({
   drop: { alignItems: 'center', gap: space.sm, paddingVertical: 56, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.18)', backgroundColor: colors.surfaceRaised },
   dropIcon: { width: 68, height: 68, borderRadius: 34, backgroundColor: 'rgba(255,179,71,0.14)', alignItems: 'center', justifyContent: 'center' },
   dropTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  recordBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.md, borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
+  recordText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   dropSub: { color: colors.textMuted, fontSize: 13, textAlign: 'center', paddingHorizontal: space.xl },
   preview: { width: '100%', aspectRatio: 16 / 10, borderRadius: radius.lg, backgroundColor: '#000' },
   durBadge: { position: 'absolute', right: 10, bottom: 10, backgroundColor: 'rgba(0,0,0,0.65)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },

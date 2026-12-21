@@ -7,9 +7,10 @@ import { notify } from './notify';
 import { refundSpend, spendPoints, lockCreator } from './points';
 
 /**
- * Paid product promotion. A user applies for a product to be promoted; an admin reviews it and quotes the fee; the user
- * then pays that fee with MTN/Airtel mobile money (lib/rewards/payments.ts) or with points; the promotion goes live.
- * The fee is collected AFTER approval, so a rejected application never needs a refund.
+ * Product promotion, bought with points only. A user applies for a product to be promoted; an admin reviews it and sets
+ * its price in points; the user then pays that price from their points balance (lib/rewards/points.ts) and the promotion
+ * goes live. Points are spent AFTER approval, so a rejected application never needs a refund. A price of 0 is a free
+ * (admin-sponsored) promotion and goes live as soon as it is approved.
  */
 export const STATUSES = ['pending_review', 'approved', 'rejected', 'active', 'suspended', 'completed', 'cancelled', 'lapsed'] as const;
 export type PromotionStatus = (typeof STATUSES)[number];
@@ -22,7 +23,7 @@ const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const shortCode = (n: number): string => Array.from(crypto.randomBytes(n), (b) => ALPHABET[b % ALPHABET.length]).join('');
-const fmtUgx = (n: number) => `UGX ${n.toLocaleString('en-US')}`;
+const pts = (n: number) => `${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
 const fmtDay = (d: Date) => d.toISOString().slice(0, 10);
 
 export async function logEvent(db: any, applicationId: string, type: string, actor: string, detail = '', internal = false) {
@@ -89,8 +90,6 @@ export async function cancelByApplicant(id: string, sessionId: string) {
   return prisma.$transaction(async (tx: any) => {
     const app = await tx.promotionApplication.findUnique({ where: { id } });
     if (!app || app.sessionId !== sessionId) throw new HttpError(404, 'Application not found');
-    const busy = await tx.momoPayment.count({ where: { applicationId: id, status: { in: ['initiated', 'pending'] } } });
-    if (busy) throw new HttpError(409, 'A mobile-money payment is still in progress. Wait for it to finish, then try again.', { code: 'PAYMENT_IN_PROGRESS' });
     const r = await tx.promotionApplication.updateMany({ where: { id, status: { in: OPEN_STATUSES } }, data: { status: 'cancelled' } });
     if (r.count !== 1) throw new HttpError(409, 'This application can no longer be cancelled.');
     await logEvent(tx, id, 'cancelled', 'applicant');
@@ -98,19 +97,17 @@ export async function cancelByApplicant(id: string, sessionId: string) {
   });
 }
 
-/** Pay the quoted fee with points. Spending and going live happen in one transaction, so there is no state where points are gone but nothing happened. */
+/** Pay the approved price with points. Spending and going live happen in one transaction, so there is no state where points are gone but nothing happened. */
 export async function payWithPoints(id: string, sessionId: string) {
   const settings = await getSettings();
-  if (!settings.promotions.allowPoints || !settings.rewards.enabled) throw new HttpError(403, 'Paying with points is not available right now.', { code: 'POINTS_OFF' });
+  if (!settings.rewards.enabled) throw new HttpError(403, 'Points are not available right now.', { code: 'POINTS_OFF' });
   const result = await prisma.$transaction(async (tx: any) => {
     const app = await tx.promotionApplication.findUnique({ where: { id }, include: { package: true } });
     if (!app || app.sessionId !== sessionId) throw new HttpError(404, 'Application not found');
     if (app.status !== 'approved') throw new HttpError(409, 'This application is not waiting for payment.');
     if (app.payBy && app.payBy <= new Date()) throw new HttpError(409, 'The payment window for this application has closed.', { code: 'PAY_WINDOW_CLOSED' });
-    if (!app.pointsCost || app.pointsCost <= 0) throw new HttpError(409, 'This promotion cannot be paid for with points.', { code: 'NO_POINTS_PRICE' });
-    const busy = await tx.momoPayment.count({ where: { applicationId: id, status: { in: ['initiated', 'pending'] } } });
-    if (busy) throw new HttpError(409, 'A mobile-money payment is in progress for this application.', { code: 'PAYMENT_IN_PROGRESS' });
-    const activated = await activate(tx, app, 'points', 'applicant', `${app.pointsCost} points`);
+    if (!app.pointsCost || app.pointsCost <= 0) throw new HttpError(409, 'This promotion has no points price to pay.', { code: 'NO_POINTS_PRICE' });
+    const activated = await activate(tx, app, 'points', 'applicant', pts(app.pointsCost));
     if (!activated) throw new HttpError(409, 'This application was just updated. Refresh and try again.');
     await spendPoints(tx, { sessionId, points: app.pointsCost, threshold: settings.rewards.redeemThreshold, applicationId: id, note: `Promotion ${app.ref}` });
     return activated;
@@ -125,7 +122,7 @@ export async function payWithPoints(id: string, sessionId: string) {
  * approved/lapsed → active. If the same product is already booked, the new run starts when the earlier one ends.
  * Conditional on the current status, so two payments or callbacks arriving together can only activate once. Returns null if it lost.
  */
-export async function activate(tx: any, app: any, paidWith: 'momo' | 'points' | 'free' | 'manual', actor: string, detail: string) {
+export async function activate(tx: any, app: any, paidWith: 'points' | 'free', actor: string, detail: string) {
   const pack = app.package ?? (await tx.promotionPackage.findUnique({ where: { id: app.packageId } }));
   const now = new Date();
   const prev = await tx.promotionApplication.findFirst({ where: { urlKey: app.urlKey, status: { in: LIVE_STATUSES }, NOT: { id: app.id } }, orderBy: { endsAt: 'desc' } });
@@ -136,7 +133,7 @@ export async function activate(tx: any, app: any, paidWith: 'momo' | 'points' | 
     data: { status: 'active', paidWith, paidAt: now, startsAt, endsAt },
   });
   if (r.count !== 1) return null;
-  await logEvent(tx, app.id, 'paid', actor, `Paid with ${paidWith === 'momo' ? 'mobile money' : paidWith}${detail ? ` (${detail})` : ''}`);
+  await logEvent(tx, app.id, 'paid', actor, paidWith === 'free' ? 'Free promotion (sponsored)' : `Paid with points${detail ? ` (${detail})` : ''}`);
   await logEvent(tx, app.id, 'activated', 'system', `Runs ${fmtDay(startsAt)} to ${fmtDay(endsAt)}`);
   return tx.promotionApplication.findUnique({ where: { id: app.id } });
 }
@@ -149,14 +146,13 @@ const INT = (v: unknown, field: string, min: number, max: number): number => {
   return n;
 };
 
-export async function approve(id: string, admin: string, body: { feeUgx?: unknown; pointsCost?: unknown; note?: unknown }) {
+export async function approve(id: string, admin: string, body: { pointsCost?: unknown; note?: unknown }) {
   const settings = await getSettings();
   const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
   const out = await prisma.$transaction(async (tx: any) => {
     const app = await tx.promotionApplication.findUnique({ where: { id }, include: { package: true } });
     if (!app) throw new HttpError(404, 'Application not found');
     if (app.status !== 'pending_review') throw new HttpError(409, `This application is already ${app.status.replace('_', ' ')}.`);
-    const feeUgx = body.feeUgx === undefined ? app.package.feeUgx : INT(body.feeUgx, 'Fee', 0, 100_000_000);
     const pointsCost = body.pointsCost === undefined ? app.package.pointsCost : INT(body.pointsCost, 'Points price', 0, 1_000_000);
     const live = await tx.promotionApplication.findFirst({ where: { urlKey: app.urlKey, status: { in: LIVE_STATUSES }, NOT: { id } } });
     if (live && live.endsAt && live.endsAt > new Date() && live.sessionId !== app.sessionId) {
@@ -165,17 +161,17 @@ export async function approve(id: string, admin: string, body: { feeUgx?: unknow
     const payBy = new Date(Date.now() + settings.promotions.payWindowHours * HOUR_MS);
     const r = await tx.promotionApplication.updateMany({
       where: { id, status: 'pending_review' },
-      data: { status: 'approved', feeUgx, pointsCost, payBy, reviewedBy: admin, reviewedAt: new Date(), reviewNote: note },
+      data: { status: 'approved', pointsCost, payBy, reviewedBy: admin, reviewedAt: new Date(), reviewNote: note },
     });
     if (r.count !== 1) throw new HttpError(409, 'This application was just reviewed by someone else.');
-    await logEvent(tx, id, 'approved', admin, `Fee ${fmtUgx(feeUgx)} or ${pointsCost} points; pay by ${payBy.toISOString().slice(0, 16).replace('T', ' ')} UTC${note ? `. Note: ${note}` : ''}`);
+    await logEvent(tx, id, 'approved', admin, `Price ${pointsCost === 0 ? 'free' : pts(pointsCost)}; pay by ${payBy.toISOString().slice(0, 16).replace('T', ' ')} UTC${note ? `. Note: ${note}` : ''}`);
     const fresh = await tx.promotionApplication.findUnique({ where: { id }, include: { package: true } });
     // A free promotion has nothing to collect: it goes live straight away.
-    if (feeUgx === 0) return (await activate(tx, fresh, 'free', admin, 'no fee')) ?? fresh;
+    if (pointsCost === 0) return (await activate(tx, fresh, 'free', admin, 'no price')) ?? fresh;
     return fresh;
   });
   if (out.status === 'active') await notify(out.sessionId, 'promotion', `"${out.title}" was approved and is live until ${fmtDay(out.endsAt)}.`);
-  else await notify(out.sessionId, 'promotion', `"${out.title}" was approved. Pay ${fmtUgx(out.feeUgx)}${out.pointsCost ? ` or ${out.pointsCost} points` : ''} by ${fmtDay(out.payBy)} to go live.`);
+  else await notify(out.sessionId, 'promotion', `"${out.title}" was approved. Pay ${pts(out.pointsCost)} by ${fmtDay(out.payBy)} to go live.`);
   return out;
 }
 
@@ -236,16 +232,13 @@ export async function extend(id: string, admin: string, days: unknown, note: unk
 }
 
 /**
- * Admin cancels any not-yet-finished application. With `refund`, points paid are returned; a mobile-money payment can't be
- * reversed from here (no payout channel), so it is flagged on the payment for finance to send back by hand.
+ * Admin cancels any not-yet-finished application. With `refund`, the points that were paid are returned to the applicant.
  */
 export async function adminCancel(id: string, admin: string, p: { refund?: boolean; note?: unknown }) {
   const note = cleanText(p.note, 'Reason', 3, 300);
   const out = await prisma.$transaction(async (tx: any) => {
     const app = await tx.promotionApplication.findUnique({ where: { id } });
     if (!app) throw new HttpError(404, 'Application not found');
-    const busy = await tx.momoPayment.count({ where: { applicationId: id, status: { in: ['initiated', 'pending'] } } });
-    if (busy) throw new HttpError(409, 'A mobile-money payment is in progress. Cancel or re-check it first.', { code: 'PAYMENT_IN_PROGRESS' });
     const r = await tx.promotionApplication.updateMany({ where: { id, status: { in: ['pending_review', 'approved', 'active', 'suspended', 'lapsed'] } }, data: { status: 'cancelled' } });
     if (r.count !== 1) throw new HttpError(409, 'This application cannot be cancelled in its current state.');
     let refunded = '';
@@ -253,12 +246,6 @@ export async function adminCancel(id: string, admin: string, p: { refund?: boole
       if (app.paidWith === 'points') {
         const spend = await tx.pointEntry.findFirst({ where: { applicationId: id, kind: 'spend' } });
         if (spend && (await refundSpend(tx, spend, `Refund for ${app.ref}`))) refunded = `${spend.points * -1} points returned`;
-      } else if (app.paidWith === 'momo' || app.paidWith === 'manual') {
-        const pay = await tx.momoPayment.findFirst({ where: { applicationId: id, status: 'successful' } });
-        if (pay) {
-          await tx.momoPayment.update({ where: { id: pay.id }, data: { followUp: `Refund due: send ${fmtUgx(pay.amountUgx)} back to the payer (application ${app.ref} was cancelled).`, followUpResolvedAt: null } });
-          refunded = 'mobile-money refund flagged for finance';
-        }
       }
     }
     await logEvent(tx, id, 'cancelled', admin, `${note}${refunded ? ` — ${refunded}` : ''}`);
@@ -293,13 +280,11 @@ export async function completeExpired(now = new Date()): Promise<number> {
   return n;
 }
 
-/** Approved applications nobody paid for in time lapse (unless a payment is still in flight). */
+/** Approved applications nobody paid for in time lapse. */
 export async function lapseUnpaid(now = new Date()): Promise<number> {
   const due: any[] = await prisma.promotionApplication.findMany({ where: { status: 'approved', payBy: { lte: now } }, take: 100 });
   let n = 0;
   for (const a of due) {
-    const busy = await prisma.momoPayment.count({ where: { applicationId: a.id, status: { in: ['initiated', 'pending'] } } });
-    if (busy) continue;
     const r = await prisma.promotionApplication.updateMany({ where: { id: a.id, status: 'approved' }, data: { status: 'lapsed' } });
     if (r.count === 1) {
       n++;
@@ -320,7 +305,7 @@ export async function sendPaymentReminders(now = new Date()): Promise<number> {
     if (r.count === 1) {
       n++;
       await logEvent(prisma, a.id, 'reminder', 'system', 'Payment reminder sent');
-      await notify(a.sessionId, 'promotion', `Reminder: pay ${fmtUgx(a.feeUgx)} for "${a.title}" by ${fmtDay(a.payBy)} to go live.`);
+      await notify(a.sessionId, 'promotion', `Reminder: pay ${pts(a.pointsCost)} for "${a.title}" by ${fmtDay(a.payBy)} to go live.`);
     }
   }
   return n;
@@ -347,14 +332,13 @@ export function bumpPromotionClicks(urlKey: string): void {
 }
 
 const EVENT_LABEL: Record<string, string> = {
-  submitted: 'Application sent', approved: 'Approved', rejected: 'Not approved', payment_started: 'Payment started', payment_failed: 'Payment did not go through',
-  payment_expired: 'Payment request expired', paid: 'Payment received', activated: 'Promotion live', completed: 'Promotion finished', suspended: 'Paused', resumed: 'Resumed',
+  submitted: 'Application sent', approved: 'Approved', rejected: 'Not approved', paid: 'Paid with points', activated: 'Promotion live', completed: 'Promotion finished', suspended: 'Paused', resumed: 'Resumed',
   extended: 'Extended', cancelled: 'Cancelled', lapsed: 'Payment window closed', reminder: 'Reminder sent', note: 'Note',
 };
 
 export const serializeEvent = (e: any, admin = false) => ({ id: e.id, type: e.type, label: EVENT_LABEL[e.type] ?? e.type, actor: admin ? e.actor : e.actor === 'applicant' ? 'you' : e.actor === 'system' ? 'Piitrade' : 'Piitrade team', detail: e.detail, internal: !!e.internal, createdAt: e.createdAt });
 
-export const serializePackage = (p: any) => ({ id: p.id, name: p.name, description: p.description, durationDays: p.durationDays, feeUgx: p.feeUgx, pointsCost: p.pointsCost, active: p.active, sortOrder: p.sortOrder });
+export const serializePackage = (p: any) => ({ id: p.id, name: p.name, description: p.description, durationDays: p.durationDays, pointsCost: p.pointsCost, active: p.active, sortOrder: p.sortOrder });
 
 export function serializeApplication(a: any) {
   return {
@@ -366,7 +350,6 @@ export function serializeApplication(a: any) {
     productUrl: a.productUrl,
     shop: a.site ? { name: a.site.name, slug: a.site.slug } : null,
     package: a.package ? serializePackage(a.package) : null,
-    feeUgx: a.feeUgx,
     pointsCost: a.pointsCost,
     payBy: a.payBy,
     paidWith: a.paidWith,

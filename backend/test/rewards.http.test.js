@@ -12,7 +12,7 @@ const stub = (p, exports) => { require.cache[resolve(p)] = { id: resolve(p), fil
 const pass = (_q, _s, n) => n();
 stub('../dist/middleware/rateLimit', new Proxy({}, { get: () => pass }));
 // The admin guard has its own tests (permissions.test.js). Here the request says which permissions it holds.
-const ALL = ['promotions.view', 'promotions.manage', 'payments.view', 'payments.manage', 'points.view', 'points.manage'];
+const ALL = ['promotions.view', 'promotions.manage', 'points.view', 'points.manage'];
 const asAdmin = (req) => { req.admin = { email: 'admin@piitrade', role: 'PRIMARY', permissions: (req.header('x-test-perms') ?? ALL.join(',')).split(',').filter(Boolean) }; };
 stub('../dist/middleware/requireAdmin', {
   requireAdmin: (req, _s, n) => { asAdmin(req); n(); },
@@ -23,12 +23,7 @@ require('express-async-errors');
 const express = require('express');
 const { signPostback, hashId } = require('../dist/lib/shops/attribution');
 const settings = require('../dist/lib/core/settings');
-const momo = require('../dist/lib/momo');
 const promos = require('../dist/lib/rewards/promotions');
-
-let statusFor = async () => ({ status: 'pending' });
-momo._setProvider({ name: 'mtn', isConfigured: () => true, requestPayment: async () => ({}), getStatus: async (p) => statusFor(p) });
-momo._setProvider({ name: 'airtel', isConfigured: () => false, requestPayment: async () => ({}), getStatus: async () => ({ status: 'pending' }) });
 
 let server, base;
 before(async () => {
@@ -37,9 +32,7 @@ before(async () => {
   app.use('/api/attribution', require('../dist/routes/attribution').default);
   app.use('/api/points', require('../dist/routes/points').default);
   app.use('/api/promotions', require('../dist/routes/promotions').default);
-  app.use('/api/payments', require('../dist/routes/payments').default);
   app.use('/api/admin/promotions', require('../dist/routes/admin/promotions').default);
-  app.use('/api/admin/payments', require('../dist/routes/admin/payments').default);
   app.use('/api/admin/points', require('../dist/routes/admin/points').default);
   app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message, code: err.code, ...(err.details || {}) }));
   server = http.createServer(app);
@@ -57,9 +50,8 @@ function setSettings(patch) {
 beforeEach(() => {
   fx.reset();
   setSettings(null);
-  statusFor = async () => ({ status: 'pending' });
   d.site.push({ id: 's1', slug: 'shop', name: 'Shop', baseUrl: 'https://shop.com', active: true, currency: 'UGX', unitsPerPoint: 0, postbackSecret: 'sec-123' });
-  d.promotionPackage.push({ id: 'p1', name: 'Starter', description: '', durationDays: 7, feeUgx: 20000, pointsCost: 100, active: true, sortOrder: 1 });
+  d.promotionPackage.push({ id: 'p1', name: 'Starter', description: '', durationDays: 7, pointsCost: 100, active: true, sortOrder: 1 });
   d.sessionProfile.push({ id: 'sp1', sessionId: 'u1', handle: 'creator1', userId: 'usr1' }, { id: 'sp2', sessionId: 'u2', handle: 'creator2', userId: 'usr2' }, { id: 'sp3', sessionId: 'guest', handle: null, userId: null });
 });
 
@@ -161,20 +153,21 @@ test('GET /api/points shows the balance, what is on hold, the rules and the ledg
   assert.equal((await (await call('GET', '/api/points', undefined, as('u2'))).json()).balance.available, 0, 'nobody sees anyone else’s');
 });
 
-// ------------------------------------------------------------ applying, paying, following up
+// ------------------------------------------------------------ applying, paying with points, following up
 const PRODUCT = { productUrl: 'https://shop.com/p/9', title: 'Dining table', description: 'Solid mahogany', packageId: 'p1' };
 
 test('the public config tells the app what it can offer', async () => {
   const c = await (await call('GET', '/api/promotions/config')).json();
   assert.equal(c.enabled, true);
-  assert.deepEqual(c.packages.map((p) => [p.name, p.feeUgx, p.pointsCost]), [['Starter', 20000, 100]]);
-  assert.deepEqual(c.networks, { mtn: true, airtel: false }, 'Airtel is not set up in this test');
-  assert.equal(c.points.redeemThreshold, 100);
-  setSettings({ promotions: { mtn: false } });
-  assert.equal((await (await call('GET', '/api/promotions/config')).json()).networks.mtn, false);
+  assert.deepEqual(c.packages.map((p) => [p.name, p.pointsCost]), [['Starter', 100]]);
+  assert.equal('feeUgx' in c.packages[0], false, 'packages are priced in points only');
+  assert.equal('networks' in c, false, 'there is no mobile-money option');
+  assert.deepEqual(c.points, { enabled: true, redeemThreshold: 100 });
+  setSettings({ rewards: { enabled: false } });
+  assert.equal((await (await call('GET', '/api/promotions/config')).json()).points.enabled, false);
 });
 
-test('apply → review → pay by mobile money → live, with the whole trail visible to the applicant', async () => {
+test('apply → review → pay with points → live, with the whole trail visible to the applicant', async () => {
   assert.equal((await call('POST', '/api/promotions', PRODUCT, as('guest'))).status, 401);
   const created = await call('POST', '/api/promotions', PRODUCT, as('u1'));
   assert.equal(created.status, 201);
@@ -183,28 +176,19 @@ test('apply → review → pay by mobile money → live, with the whole trail vi
   assert.deepEqual(events.map((e) => e.label), ['Application sent']);
 
   // not payable until an admin approves
-  assert.equal((await call('POST', `/api/promotions/${application.id}/pay/momo`, { network: 'mtn', phone: '0772123456' }, as('u1'))).status, 409);
+  assert.equal((await call('POST', `/api/promotions/${application.id}/pay/points`, undefined, as('u1'))).status, 409);
 
-  const ok = await call('POST', `/api/admin/promotions/${application.id}/approve`, { note: 'Good photos' });
+  const ok = await call('POST', `/api/admin/promotions/${application.id}/approve`, { pointsCost: 80, note: 'Good photos' });
   assert.equal(ok.status, 200);
-  assert.equal((await ok.json()).application.status, 'approved');
+  const approvedApp = (await ok.json()).application;
+  assert.deepEqual([approvedApp.status, approvedApp.pointsCost], ['approved', 80]);
 
-  const started = await call('POST', `/api/promotions/${application.id}/pay/momo`, { network: 'mtn', phone: '+256 772 123 456' }, as('u1'));
-  assert.equal(started.status, 202);
-  const body = await started.json();
-  assert.equal(body.payment.status, 'pending');
-  assert.equal(body.payment.phone, '+256 7** *** 456');
-  assert.ok(!JSON.stringify(body).includes('256772123456'));
-
-  let detail = await (await call('POST', `/api/promotions/${application.id}/refresh`, undefined, as('u1'))).json();
-  assert.equal(detail.application.status, 'approved', 'still waiting for the PIN');
-
-  statusFor = async () => ({ status: 'successful', providerRef: 'FT-1' });
-  detail = await (await call('POST', `/api/promotions/${application.id}/refresh`, undefined, as('u1'))).json();
-  assert.equal(detail.application.status, 'active');
-  assert.equal(detail.application.paidWith, 'momo');
-  assert.deepEqual(detail.events.map((e) => e.type), ['submitted', 'approved', 'payment_started', 'paid', 'activated']);
-  assert.equal(detail.payments[0].status, 'successful');
+  d.pointEntry.push({ id: 'seed', sessionId: 'u1', kind: 'earn', points: 150, status: 'available', createdAt: new Date(), note: '' });
+  const detail = await (await call('POST', `/api/promotions/${application.id}/pay/points`, undefined, as('u1'))).json();
+  assert.deepEqual([detail.application.status, detail.application.paidWith], ['active', 'points']);
+  assert.deepEqual(detail.events.map((e) => e.type), ['submitted', 'approved', 'paid', 'activated']);
+  assert.equal('payments' in detail, false);
+  assert.equal(detail.points.available, 70);
 
   const mine = await (await call('GET', '/api/promotions', undefined, as('u1'))).json();
   assert.equal(mine.applications.length, 1);
@@ -212,6 +196,14 @@ test('apply → review → pay by mobile money → live, with the whole trail vi
   assert.equal((await call('GET', `/api/promotions/${application.id}`, undefined, as('u2'))).status, 404);
   const live = await (await call('GET', '/api/promotions/active')).json();
   assert.deepEqual(live.promotions.map((p) => p.title), ['Dining table']);
+});
+
+test('the retired payment routes are gone', async () => {
+  const { application } = await (await call('POST', '/api/promotions', PRODUCT, as('u1'))).json();
+  for (const [m, path] of [['POST', `/api/promotions/${application.id}/pay/momo`], ['POST', `/api/promotions/${application.id}/refresh`], ['GET', '/api/promotions/phone-hint?phone=0772123456']]) {
+    const r = await call(m, path, m === 'GET' ? undefined : {}, as('u1'));
+    assert.ok([404].includes(r.status), `${m} ${path} -> ${r.status}`);
+  }
 });
 
 test('pay with points through the API once the threshold is reached', async () => {
@@ -240,36 +232,7 @@ test('the applicant can cancel; the form is validated with plain messages', asyn
   assert.equal(c.application.status, 'cancelled');
 });
 
-// ------------------------------------------------------------ MTN / Airtel callbacks
-test('callbacks only trigger a re-check, need the right token, and never settle by themselves', async () => {
-  const { application } = await (await call('POST', '/api/promotions', PRODUCT, as('u1'))).json();
-  await call('POST', `/api/admin/promotions/${application.id}/approve`, {});
-  const { payment } = await (await call('POST', `/api/promotions/${application.id}/pay/momo`, { network: 'mtn', phone: '0772123456' }, as('u1'))).json();
-  const url = (token) => `/api/payments/callback/mtn/${payment.id}/${token}`;
-  assert.equal((await call('POST', url('f'.repeat(32)), { status: 'SUCCESSFUL' })).status, 403);
-  assert.equal(d.momoPayment[0].status, 'pending');
-
-  // a forged "SUCCESSFUL" body with a valid token still changes nothing unless the provider agrees
-  assert.equal((await call('POST', url(momo.callbackToken(payment.id)), { status: 'SUCCESSFUL' })).status, 200);
-  assert.equal(d.momoPayment[0].status, 'pending');
-  statusFor = async () => ({ status: 'successful', providerRef: 'CB' });
-  assert.equal((await call('PUT', url(momo.callbackToken(payment.id)), { status: 'SUCCESSFUL' })).status, 200);
-  assert.equal(d.momoPayment[0].status, 'successful');
-  assert.equal((await call('GET', url(momo.callbackToken(payment.id)))).status, 405);
-
-  // Airtel names the transaction in the body
-  assert.equal((await call('POST', `/api/payments/callback/airtel/${momo.callbackToken('airtel')}`, { transaction: { id: 'unknown', status_code: 'TS' } })).status, 200);
-  assert.equal((await call('POST', '/api/payments/callback/airtel/bad', { transaction: { id: payment.id } })).status, 403);
-});
-
 // ------------------------------------------------------------ admin screens
-async function liveApplication() {
-  const { application } = await (await call('POST', '/api/promotions', PRODUCT, as('u1'))).json();
-  await call('POST', `/api/admin/promotions/${application.id}/approve`, {});
-  await call('POST', `/api/promotions/${application.id}/pay/momo`, { network: 'mtn', phone: '0772123456' }, as('u1'));
-  return application;
-}
-
 test('admin: the review queue shows counts per status, and can search by reference, title or handle', async () => {
   await call('POST', '/api/promotions', PRODUCT, as('u1'));
   await call('POST', '/api/promotions', { ...PRODUCT, productUrl: 'https://shop.com/p/10', title: 'Armchair' }, as('u2'));
@@ -297,86 +260,17 @@ test('admin: review actions need the manage permission and leave an audit trail 
 });
 
 test('admin: packages can be added and edited; one with applications can only be switched off', async () => {
-  const made = await call('POST', '/api/admin/promotions/packages', { name: 'Week+', durationDays: 10, feeUgx: 25000, pointsCost: 120 });
+  const made = await call('POST', '/api/admin/promotions/packages', { name: 'Week+', durationDays: 10, pointsCost: 120 });
   assert.equal(made.status, 201);
   const pkg = (await made.json()).package;
-  assert.equal((await call('POST', '/api/admin/promotions/packages', { name: '', durationDays: 10, feeUgx: 1 })).status, 400);
-  assert.equal((await call('POST', '/api/admin/promotions/packages', { name: 'Bad', durationDays: 0, feeUgx: 1 })).status, 400);
-  assert.equal((await call('PATCH', `/api/admin/promotions/packages/${pkg.id}`, { feeUgx: 22000 })).status, 200);
-  assert.equal(d.promotionPackage.find((p) => p.id === pkg.id).feeUgx, 22000);
+  assert.equal((await call('POST', '/api/admin/promotions/packages', { name: '', durationDays: 10, pointsCost: 1 })).status, 400);
+  assert.equal((await call('POST', '/api/admin/promotions/packages', { name: 'Bad', durationDays: 0, pointsCost: 1 })).status, 400);
+  assert.equal((await call('PATCH', `/api/admin/promotions/packages/${pkg.id}`, { pointsCost: 140 })).status, 200);
+  assert.equal(d.promotionPackage.find((p) => p.id === pkg.id).pointsCost, 140);
+  assert.equal((await call('POST', '/api/admin/promotions/packages', { name: 'Bad', durationDays: 3, pointsCost: -1 })).status, 400);
   assert.equal((await call('DELETE', `/api/admin/promotions/packages/${pkg.id}`)).status, 204);
   await call('POST', '/api/promotions', PRODUCT, as('u1'));
   assert.equal((await call('DELETE', '/api/admin/promotions/packages/p1')).status, 409);
-});
-
-test('admin: payment history filters, search by number, the summary, and the phone is masked without the manage permission', async () => {
-  const app = await liveApplication();
-  const list = await (await call('GET', '/api/admin/payments')).json();
-  assert.equal(list.payments.length, 1);
-  assert.equal(list.payments[0].phone, '256772123456');
-  assert.equal(list.payments[0].application.ref, app.ref);
-  assert.equal(list.payments[0].payer.handle, 'creator1');
-  const masked = await (await call('GET', '/api/admin/payments', undefined, { 'x-test-perms': 'payments.view' })).json();
-  assert.equal(masked.payments[0].phone, '+256 7** *** 456');
-  assert.equal((await call('GET', '/api/admin/payments/setup', undefined, { 'x-test-perms': 'payments.view' })).status, 403);
-
-  assert.equal((await (await call('GET', '/api/admin/payments?status=failed')).json()).payments.length, 0);
-  assert.equal((await (await call('GET', '/api/admin/payments?provider=mtn&status=pending')).json()).payments.length, 1);
-  assert.equal((await (await call('GET', '/api/admin/payments?q=0772%20123%20456')).json()).payments.length, 1, 'search by phone number, any format');
-  assert.equal((await (await call('GET', `/api/admin/payments?q=${list.payments[0].ref}`)).json()).payments.length, 1);
-
-  const sum = await (await call('GET', '/api/admin/payments/summary')).json();
-  assert.deepEqual([sum.waiting, sum.collected.today.count, sum.needsFollowUp], [1, 0, 0]);
-  statusFor = async () => ({ status: 'successful', providerRef: 'X' });
-  await call('POST', `/api/admin/payments/${list.payments[0].id}/recheck`);
-  const after = await (await call('GET', '/api/admin/payments/summary')).json();
-  assert.deepEqual([after.waiting, after.collected.today.count, after.collected.today.amountUgx, after.successRate30d], [0, 1, 20000, 100]);
-  assert.deepEqual(after.byProvider, [{ provider: 'mtn', amountUgx: 20000, count: 1 }]);
-});
-
-test('admin: one payment shows its full trail, and a lost confirmation can be recorded by hand', async () => {
-  await liveApplication();
-  const id = d.momoPayment[0].id;
-  statusFor = async () => ({ status: 'failed', code: 'EXPIRED' });
-  await call('POST', `/api/admin/payments/${id}/recheck`);
-  const manual = await call('POST', `/api/admin/payments/${id}/mark-received`, { note: '' });
-  assert.equal(manual.status, 400);
-  assert.equal((await call('POST', `/api/admin/payments/${id}/mark-received`, { providerRef: 'STMT-9', note: 'On the statement' }, { 'x-test-perms': 'payments.view' })).status, 403);
-  assert.equal((await call('POST', `/api/admin/payments/${id}/mark-received`, { providerRef: 'STMT-9', note: 'On the statement' })).status, 200);
-  const one = await (await call('GET', `/api/admin/payments/${id}`)).json();
-  assert.equal(one.payment.status, 'successful');
-  assert.deepEqual(one.events.map((e) => e.type), ['created', 'request_sent', 'status_check', 'failed', 'marked_received']);
-  assert.equal(one.events.at(-1).actor, 'admin@piitrade');
-  assert.equal(d.promotionApplication[0].status, 'active');
-});
-
-test('admin: the follow-up queue lists payments that need a human and clears when resolved', async () => {
-  const app = await liveApplication();
-  const id = d.momoPayment[0].id;
-  d.promotionApplication.find((a) => a.id === app.id).status = 'cancelled'; // admin cancelled while the payer was approving
-  statusFor = async () => ({ status: 'successful', providerRef: 'LATE' });
-  await call('POST', `/api/admin/payments/${id}/recheck`);
-  const queue = await (await call('GET', '/api/admin/payments?followUp=1')).json();
-  assert.equal(queue.payments.length, 1);
-  assert.match(queue.payments[0].followUp, /Refund UGX 20,000/);
-  assert.equal((await (await call('GET', '/api/admin/payments/summary')).json()).needsFollowUp, 1);
-  assert.equal((await call('POST', `/api/admin/payments/${id}/resolve`, { note: 'Refunded via MTN' })).status, 200);
-  assert.equal((await (await call('GET', '/api/admin/payments?followUp=1')).json()).payments.length, 0);
-});
-
-test('admin: the CSV export is neutralised against spreadsheet formulas and logs who exported', async () => {
-  await liveApplication();
-  d.momoPayment[0].failureReason = '=HYPERLINK("http://evil","x")';
-  const r = await call('GET', '/api/admin/payments/export.csv');
-  assert.equal(r.status, 200);
-  assert.match(r.headers.get('content-disposition'), /piitrade-payments-\d{4}-\d{2}-\d{2}\.csv/);
-  const text = await r.text();
-  const [head, row] = text.split('\r\n');
-  assert.match(head, /^Reference,Created,Settled,Provider,Phone,Amount \(UGX\)/);
-  assert.ok(row.includes(`"'=HYPERLINK(""http://evil"",""x"")"`), row);
-  assert.ok(row.includes('256772123456'));
-  const masked = await (await call('GET', '/api/admin/payments/export.csv', undefined, { 'x-test-perms': 'payments.view' })).text();
-  assert.ok(!masked.includes('256772123456'));
 });
 
 test('admin: points — circulation, holders, ledger, and adjustments that need a reason', async () => {
@@ -411,4 +305,77 @@ test('admin: release a held entry early or reverse it, and a reversed one cannot
   const r = await (await call('POST', `/api/admin/points/entries/${entry.id}/reverse`, { note: 'Suspected fraud' })).json();
   assert.equal(r.clawedBack, 5);
   assert.deepEqual(await (await call('POST', `/api/admin/points/entries/${entry.id}/reverse`, { note: 'again' })).json(), { voided: 0, clawedBack: 0 });
+});
+
+// ---- Daily check-in ----
+const checkin = require('../dist/lib/rewards/checkin');
+const RULES = { enabled: true, dailyPoints: 1, streakDays: 7, streakBonus: 5 };
+
+test('check-in: the day is the Kampala day (UTC+3)', () => {
+  assert.equal(checkin.dayKeyFor(new Date('2026-12-20T20:59:59Z')), '2026-12-20');
+  assert.equal(checkin.dayKeyFor(new Date('2026-12-20T21:00:00Z')), '2026-12-21');
+  assert.equal(checkin.previousDayKey('2026-03-01'), '2026-02-28');
+});
+
+test('check-in: bonus lands on every streakDays-th day, none when streakDays is 0', () => {
+  assert.equal(checkin.pointsForStreakDay(6, RULES), 1);
+  assert.equal(checkin.pointsForStreakDay(7, RULES), 6);
+  assert.equal(checkin.pointsForStreakDay(14, RULES), 6);
+  assert.equal(checkin.pointsForStreakDay(7, { ...RULES, streakDays: 0 }), 1);
+});
+
+test('check-in: state reports streak, what is next and days to the bonus', () => {
+  const now = new Date('2026-12-21T09:00:00Z');
+  let st = checkin.computeState(null, RULES, now);
+  assert.deepEqual([st.streak, st.checkedInToday, st.nextPoints, st.daysToBonus], [0, false, 1, 7]);
+  st = checkin.computeState({ dayKey: '2026-12-20', streak: 6 }, RULES, now);
+  assert.deepEqual([st.streak, st.nextPoints, st.daysToBonus], [6, 6, 1]);
+  st = checkin.computeState({ dayKey: '2026-12-19', streak: 6 }, RULES, now); // missed a day
+  assert.deepEqual([st.streak, st.nextPoints], [0, 1]);
+  st = checkin.computeState({ dayKey: '2026-12-21', streak: 3 }, RULES, now);
+  assert.deepEqual([st.checkedInToday, st.streak, st.nextPoints], [true, 3, 0]);
+});
+
+test('check-in: POST credits once a day, usable at once, and a second tap is a 409', async () => {
+  const r1 = await call('POST', '/api/points/check-in', undefined, as('u1'));
+  assert.equal(r1.status, 201);
+  const b1 = await r1.json();
+  assert.equal(b1.earned, 1);
+  assert.equal(b1.state.checkedInToday, true);
+  const r2 = await call('POST', '/api/points/check-in', undefined, as('u1'));
+  assert.equal(r2.status, 409);
+  assert.equal((await r2.json()).code, 'ALREADY_CHECKED_IN');
+  const pts = await (await call('GET', '/api/points', undefined, as('u1'))).json();
+  assert.equal(pts.balance.available, 1);
+  assert.equal(pts.checkIn.checkedInToday, true);
+  // another person is unaffected
+  assert.equal((await call('POST', '/api/points/check-in', undefined, as('u2'))).status, 201);
+});
+
+test('check-in: consecutive day continues the streak, a gap restarts it', async () => {
+  const now = new Date();
+  const today = checkin.dayKeyFor(now);
+  d.pointEntry.push({ id: 'old', sessionId: 'u1', kind: 'earn', points: 1, status: 'available', dayKey: checkin.previousDayKey(today), streak: 6, note: '', createdAt: new Date() });
+  const b = await (await call('POST', '/api/points/check-in', undefined, as('u1'))).json();
+  assert.equal(b.earned, 6); // day 7 = 1 + 5 bonus
+  assert.equal(b.state.streak, 7);
+  d.pointEntry.push({ id: 'gap', sessionId: 'u2', kind: 'earn', points: 1, status: 'available', dayKey: checkin.previousDayKey(checkin.previousDayKey(today)), streak: 9, note: '', createdAt: new Date() });
+  const g = await (await call('POST', '/api/points/check-in', undefined, as('u2'))).json();
+  assert.equal(g.state.streak, 1);
+});
+
+test('check-in: guests are refused, and the switch turns it off', async () => {
+  assert.equal((await call('POST', '/api/points/check-in', undefined, as('guest'))).status, 401);
+  setSettings({ checkIn: { enabled: false } });
+  assert.equal((await call('POST', '/api/points/check-in', undefined, as('u1'))).status, 403);
+  setSettings({ rewards: { enabled: false } });
+  assert.equal((await call('POST', '/api/points/check-in', undefined, as('u1'))).status, 403);
+});
+
+test('check-in: settings validate ranges and refuse an on-but-worthless config', () => {
+  const s = settings.applySettingsPatch(settings.DEFAULT_SETTINGS, { checkIn: { dailyPoints: 2, streakDays: 5, streakBonus: 10 } });
+  assert.deepEqual(s.checkIn, { enabled: true, dailyPoints: 2, streakDays: 5, streakBonus: 10 });
+  assert.throws(() => settings.applySettingsPatch(settings.DEFAULT_SETTINGS, { checkIn: { dailyPoints: -1 } }));
+  assert.throws(() => settings.applySettingsPatch(settings.DEFAULT_SETTINGS, { checkIn: { dailyPoints: 0, streakBonus: 0 } }));
+  assert.throws(() => settings.applySettingsPatch(settings.DEFAULT_SETTINGS, { checkIn: 'x' }));
 });

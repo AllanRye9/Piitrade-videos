@@ -5,7 +5,6 @@ import { audit } from '../../lib/core/audit';
 import { parsePage, pageMeta } from '../../lib/core/pagination';
 import { AuthedRequest, requirePermission } from '../../middleware/requireAdmin';
 import { addNote, adminCancel, approve, extend, reject, resume, serializeApplication, serializeEvent, serializePackage, STATUSES, suspend } from '../../lib/rewards/promotions';
-import { serializePayment } from '../../lib/rewards/payments';
 import { handlesFor } from '../../lib/rewards/points';
 
 const router = Router();
@@ -40,8 +39,7 @@ function cleanPackage(b: any, partial: boolean) {
   }
   if (b.description !== undefined) d.description = String(b.description).trim().slice(0, 200);
   if (!partial || b.durationDays !== undefined) d.durationDays = int(b.durationDays, 'Duration (days)', 1, 365);
-  if (!partial || b.feeUgx !== undefined) d.feeUgx = int(b.feeUgx, 'Fee (UGX)', 0, 100_000_000);
-  if (b.pointsCost !== undefined) d.pointsCost = int(b.pointsCost, 'Points price', 0, 1_000_000);
+  if (!partial || b.pointsCost !== undefined) d.pointsCost = int(b.pointsCost, 'Points price', 0, 1_000_000);
   if (b.sortOrder !== undefined) d.sortOrder = int(b.sortOrder, 'Order', 0, 1000);
   if (b.active !== undefined) d.active = !!b.active;
   return d;
@@ -93,17 +91,15 @@ router.get('/', view, async (req: AuthedRequest, res: Response) => {
   });
 });
 
-// GET /api/admin/promotions/:id — everything, including internal notes and full payment details.
+// GET /api/admin/promotions/:id — everything, including internal notes.
 router.get('/:id', view, async (req: AuthedRequest, res: Response) => {
   const a = await prisma.promotionApplication.findUnique({ where: { id: req.params.id }, include: { site: { select: { name: true, slug: true } }, package: true } });
   if (!a) throw new HttpError(404, 'Application not found');
-  const [events, payments, applicant] = await Promise.all([
+  const [events, applicant] = await Promise.all([
     prisma.promotionEvent.findMany({ where: { applicationId: a.id }, orderBy: { createdAt: 'asc' } }),
-    prisma.momoPayment.findMany({ where: { applicationId: a.id }, orderBy: { createdAt: 'desc' } }),
     applicantOf(a.sessionId),
   ]);
-  const full = req.admin!.permissions.includes('payments.manage');
-  res.json({ application: { ...serializeApplication(a), applicant }, events: events.map((e: any) => serializeEvent(e, true)), payments: payments.map((p: any) => serializePayment(p, { admin: full })) });
+  res.json({ application: { ...serializeApplication(a), applicant }, events: events.map((e: any) => serializeEvent(e, true)) });
 });
 
 const act = (name: string, run: (req: AuthedRequest) => Promise<any>, detail?: (req: AuthedRequest) => string) =>

@@ -16,7 +16,7 @@ import {
   verifyPostback,
   withClickParams,
 } from '../lib/shops/attribution';
-import { fromMinor, toMinor } from '../lib/core/money';
+import { toMinor } from '../lib/core/money';
 import { getSettings } from '../lib/core/settings';
 import { creditEarn, effectiveUnitsPerPoint, pointsForSale, reverseEarnForConversion } from '../lib/rewards/points';
 import { bumpPromotionClicks } from '../lib/rewards/promotions';
@@ -227,42 +227,6 @@ router.post('/reversal', postbackLimiter, async (req: Request, res: Response) =>
   const taken = out.voided + out.clawedBack;
   if (entry && taken > 0) await notify(entry.sessionId, 'points', `${taken} point${taken === 1 ? '' : 's'} from a sale at ${site.name} were taken back because the order was refunded.`);
   res.json({ ok: true, voidedPoints: out.voided, reversedPoints: out.clawedBack });
-});
-
-// GET /api/attribution/earnings — the LEGACY cash ledger (entries created before points existed). Kept for older app versions;
-// current apps read GET /api/points.
-router.get('/earnings', requireAccount, async (req: Request, res: Response) => {
-  const sessionId = getSessionId(req);
-  const [grouped, entries] = await Promise.all([
-    prisma.payoutEntry.groupBy({ by: ['currency', 'status'], where: { creatorSessionId: sessionId }, _sum: { amountMinor: true } }),
-    prisma.payoutEntry.findMany({
-      where: { creatorSessionId: sessionId },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-      include: { conversion: { select: { click: { select: { video: { select: { id: true, title: true } } } } } } },
-    }),
-  ]);
-
-  const balances = new Map<string, { currency: string; pending: number; approved: number; paid: number }>();
-  for (const g of grouped as any[]) {
-    if (g.status === 'reversed') continue;
-    const b = balances.get(g.currency) ?? { currency: g.currency, pending: 0, approved: 0, paid: 0 };
-    if (g.status === 'pending' || g.status === 'approved' || g.status === 'paid') b[g.status as 'pending' | 'approved' | 'paid'] = fromMinor(g._sum.amountMinor ?? 0);
-    balances.set(g.currency, b);
-  }
-
-  res.json({
-    balances: [...balances.values()],
-    entries: (entries as any[]).map((e) => ({
-      id: e.id,
-      amount: fromMinor(e.amountMinor),
-      currency: e.currency,
-      status: e.status,
-      createdAt: e.createdAt,
-      videoId: e.conversion?.click?.video?.id ?? null,
-      videoTitle: e.conversion?.click?.video?.title ?? null,
-    })),
-  });
 });
 
 export default router;

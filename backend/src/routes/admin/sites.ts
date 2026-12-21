@@ -19,7 +19,6 @@ function serialize(s: any, counts?: { clicks: number; conversions: number }) {
     apiType: s.apiType,
     country: s.country,
     currency: s.currency,
-    commissionPct: s.commissionPct,
     unitsPerPoint: s.unitsPerPoint,
     active: s.active,
     embedOrigins: s.embedOrigins ?? '',
@@ -49,11 +48,6 @@ function clean(body: any, partial: boolean) {
   if (body.apiType !== undefined) d.apiType = String(body.apiType).trim().slice(0, 30) || 'piitrade';
   if (body.country !== undefined) d.country = String(body.country).trim().toUpperCase().slice(0, 2);
   if (body.currency !== undefined) d.currency = String(body.currency).trim().toUpperCase().slice(0, 3);
-  if (body.commissionPct !== undefined) {
-    const pct = Number(body.commissionPct);
-    if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new HttpError(400, 'Commission must be between 0 and 100');
-    d.commissionPct = pct;
-  }
   if (body.unitsPerPoint !== undefined) {
     const u = Number(body.unitsPerPoint);
     if (!Number.isFinite(u) || u < 0 || u > 100_000_000) throw new HttpError(400, 'Order value per point must be 0 (use the default) or a positive number');
@@ -139,16 +133,14 @@ router.post('/:id/test', requirePermission('sites.view'), async (req: AuthedRequ
 
 /** Everything that goes away with a shop, so the admin sees it before confirming. */
 async function impactOf(siteId: string) {
-  const [pins, clicks, conversions, saved, applications, payments, payouts] = await Promise.all([
+  const [pins, clicks, conversions, saved, applications] = await Promise.all([
     prisma.videoProduct.count({ where: { siteId } }),
     prisma.click.count({ where: { siteId } }),
     prisma.conversion.count({ where: { siteId } }),
     prisma.savedItem.count({ where: { siteId } }),
     prisma.promotionApplication.count({ where: { siteId } }),
-    prisma.momoPayment.count({ where: { application: { siteId } } }),
-    prisma.payoutEntry.count({ where: { conversion: { siteId } } }),
   ]);
-  return { pins, clicks, conversions, saved, applications, payments, payouts };
+  return { pins, clicks, conversions, saved, applications };
 }
 
 // GET /api/admin/sites/:id/impact — what deleting this shop would remove.
@@ -159,17 +151,15 @@ router.get('/:id/impact', requirePermission('sites.delete'), async (req: AuthedR
 });
 
 // DELETE /api/admin/sites/:id — always works, whatever is linked to the shop. Its pinned products, saved items, click
-// and sales history, promotion applications and their payment records are removed with it (the counts go to the
+// and sales history, promotion applications are removed with it (the counts go to the
 // activity log first, so there is a record of what was deleted). Creators keep any points they already earned.
 router.delete('/:id', requirePermission('sites.delete'), async (req: AuthedRequest, res: Response) => {
   const site = await prisma.site.findUnique({ where: { id: req.params.id } });
   if (!site) throw new HttpError(404, 'Shop not found');
   const impact = await impactOf(site.id);
   await prisma.$transaction(async (tx: any) => {
-    await tx.payoutEntry.deleteMany({ where: { conversion: { siteId: site.id } } });
     await tx.conversion.deleteMany({ where: { siteId: site.id } });
     await tx.click.deleteMany({ where: { siteId: site.id } });
-    await tx.momoPayment.deleteMany({ where: { application: { siteId: site.id } } });
     await tx.promotionApplication.deleteMany({ where: { siteId: site.id } });
     await tx.site.delete({ where: { id: site.id } });
   });
@@ -178,7 +168,7 @@ router.delete('/:id', requirePermission('sites.delete'), async (req: AuthedReque
     'site.delete',
     'site',
     site.id,
-    `${site.name} — removed with it: ${impact.pins} pinned products, ${impact.clicks} clicks, ${impact.conversions} sales, ${impact.applications} promotion applications, ${impact.payments} payments, ${impact.saved} saved items`
+    `${site.name} — removed with it: ${impact.pins} pinned products, ${impact.clicks} clicks, ${impact.conversions} sales, ${impact.applications} promotion applications, ${impact.saved} saved items`
   );
   invalidateShopCache();
   res.status(204).send();

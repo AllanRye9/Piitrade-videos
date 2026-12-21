@@ -46,15 +46,20 @@ export interface SiteSettings {
     /** Balance a creator must have before points can be used to apply for a promotion. */
     redeemThreshold: number;
   };
-  /** Paid product promotion (applications, fees collected by MTN / Airtel mobile money, or points). */
+  /** Daily check-in: points for opening the app and tapping Check in once a day, plus a bonus for an unbroken streak. */
+  checkIn: {
+    enabled: boolean;
+    /** Points for each day. */
+    dailyPoints: number;
+    /** Every this-many consecutive days earns the bonus; 0 = no streak bonus. */
+    streakDays: number;
+    streakBonus: number;
+  };
+  /** Product promotion, bought with points only (applications, admin approval, points price). */
   promotions: {
     enabled: boolean;
-    /** How long an approved application waits for its fee before it lapses. */
+    /** How long an approved application waits to be paid with points before it lapses. */
     payWindowHours: number;
-    /** Allow paying with points (when off, only mobile money works). */
-    allowPoints: boolean;
-    mtn: boolean;
-    airtel: boolean;
     /** Applications one person can have waiting for review or payment at once. */
     maxOpenPerUser: number;
   };
@@ -92,7 +97,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   announcement: { enabled: false, text: '', link: '', level: 'info', version: '0' },
   features: { signups: true, uploads: true, comments: true, partnerApplications: true },
   rewards: { enabled: true, unitsPerPoint: 10_000, minPointsPerSale: 1, maxPointsPerSale: 0, holdDays: 7, redeemThreshold: 100 },
-  promotions: { enabled: true, payWindowHours: 72, allowPoints: true, mtn: true, airtel: true, maxOpenPerUser: 5 },
+  checkIn: { enabled: true, dailyPoints: 1, streakDays: 7, streakBonus: 5 },
+  promotions: { enabled: true, payWindowHours: 72, maxOpenPerUser: 5 },
   app: { minVersion: '', latestVersion: '', updateUrl: '', updateMessage: 'A new version of Piitrade Videos is required to continue.' },
   appPopup: {
     enabled: true,
@@ -198,12 +204,19 @@ export function applySettingsPatch(base: SiteSettings, patch: unknown): SiteSett
       throw bad('rewards.maxPointsPerSale', 'cannot be lower than the minimum points per sale (use 0 for no cap)');
     }
   }
+  const ci = patch.checkIn;
+  if (ci !== undefined) {
+    if (!isObj(ci)) throw bad('checkIn', 'must be an object');
+    if ('enabled' in ci) out.checkIn.enabled = bool(ci.enabled, 'checkIn.enabled');
+    if ('dailyPoints' in ci) out.checkIn.dailyPoints = Math.round(num(ci.dailyPoints, 'checkIn.dailyPoints', 0, 100));
+    if ('streakDays' in ci) out.checkIn.streakDays = Math.round(num(ci.streakDays, 'checkIn.streakDays', 0, 60));
+    if ('streakBonus' in ci) out.checkIn.streakBonus = Math.round(num(ci.streakBonus, 'checkIn.streakBonus', 0, 1000));
+    if (out.checkIn.enabled && out.checkIn.dailyPoints + out.checkIn.streakBonus <= 0) throw bad('checkIn.dailyPoints', 'must be above 0 while check-in is on (or turn check-in off)');
+  }
   const pr = patch.promotions;
   if (pr !== undefined) {
     if (!isObj(pr)) throw bad('promotions', 'must be an object');
-    for (const k of ['enabled', 'allowPoints', 'mtn', 'airtel'] as const) {
-      if (k in pr) out.promotions[k] = bool(pr[k], `promotions.${k}`);
-    }
+    if ('enabled' in pr) out.promotions.enabled = bool(pr.enabled, 'promotions.enabled');
     if ('payWindowHours' in pr) out.promotions.payWindowHours = Math.round(num(pr.payWindowHours, 'promotions.payWindowHours', 1, 720));
     if ('maxOpenPerUser' in pr) out.promotions.maxOpenPerUser = Math.round(num(pr.maxOpenPerUser, 'promotions.maxOpenPerUser', 1, 50));
   }

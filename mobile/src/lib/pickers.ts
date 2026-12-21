@@ -43,6 +43,27 @@ export async function pickVideo(): Promise<PickedVideo | null> {
   };
 }
 
+/**
+ * Opens the camera to record a clip (capped at the platform limit). Returns null if cancelled or permission is
+ * refused; throws a readable Error if the camera cannot be used.
+ */
+export async function recordVideo(maxSeconds: number): Promise<PickedVideo | null> {
+  const perm = await ImagePicker.requestCameraPermissionsAsync();
+  if (!perm.granted) throw new Error('Camera access is off. Allow it in your phone settings to record a video.');
+  const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['videos'], allowsEditing: false, videoMaxDuration: maxSeconds, quality: 1 });
+  if (res.canceled || !res.assets?.[0]) return null;
+  const a = res.assets[0];
+  const ext = extOf(a.fileName || '') || extOf(a.uri) || 'mp4';
+  return {
+    file: { uri: a.uri, name: a.fileName && extOf(a.fileName) ? a.fileName : `recording.${ext}`, type: a.mimeType || MIME_BY_EXT[ext] || 'video/mp4' },
+    duration: a.duration != null ? a.duration / 1000 : null,
+    uri: a.uri,
+    bytes: a.fileSize ?? null,
+    width: a.width ?? null,
+    height: a.height ?? null,
+  };
+}
+
 /** Opens the gallery for a (cropped, square) profile photo. Returns null if cancelled. */
 export async function pickAvatar(): Promise<LocalFile | null> {
   const res = await ImagePicker.launchImageLibraryAsync({

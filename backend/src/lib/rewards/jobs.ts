@@ -1,12 +1,10 @@
 import { releaseDuePoints } from './points';
-import { pollOpenPayments } from './payments';
 import { completeExpired, lapseUnpaid, sendPaymentReminders } from './promotions';
 
 let running = false;
 
 /**
- * Housekeeping that has to happen without anyone asking: release points whose hold ended, ask the providers about payments
- * still waiting, finish promotions whose time is up, lapse unpaid approvals and send payment reminders.
+ * Housekeeping that has to happen without anyone asking: release points whose hold ended, finish promotions whose time is up, lapse unpaid approvals and send payment reminders.
  * Every step is a conditional update, so running on two server instances at once is harmless.
  */
 export async function runRewardJobs(): Promise<void> {
@@ -15,10 +13,9 @@ export async function runRewardJobs(): Promise<void> {
   try {
     for (const [name, fn] of [
       ['points release', () => releaseDuePoints()],
-      ['payment poll', () => pollOpenPayments()],
       ['promotion completion', () => completeExpired()],
       ['unpaid lapse', () => lapseUnpaid()],
-      ['payment reminders', () => sendPaymentReminders()],
+      ['pay-by reminders', () => sendPaymentReminders()],
     ] as const) {
       try {
         await fn();

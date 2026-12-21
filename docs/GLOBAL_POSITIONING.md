@@ -26,7 +26,7 @@ The three features below close those gaps in this order: **#1 attribution, #2 em
 
 ---
 
-## Feature 1: Attribution and creator payouts (the two-sided ledger)
+## Feature 1: Attribution and creator points (the two-sided ledger)
 
 **Goal:** make video-to-sale measurable, so shops can see value and creators can earn.
 
@@ -34,28 +34,28 @@ The three features below close those gaps in this order: **#1 attribution, #2 em
 - All outbound product links go through a redirect: `GET /go/:videoId/:productId`. It logs the click (video, creator, site, timestamp, hashed viewer/session) and 302s to the product URL with UTM params.
 - Sites report sales via a conversion postback: `POST /api/attribution/conversion` (signed with a per-site secret). It carries the click token, order value, currency and an external order id (idempotent).
 - Each site can set `unitsPerPoint` (order value per creator point; 0 = the global default), in Admin → Shops. Each conversion earns the video's creator points in the points ledger.
-- Shops get a dashboard (clicks, conversions, revenue, top creators and videos). Creators get an earnings view in the app and web profile.
+- Shops get a dashboard (clicks, conversions, revenue, top creators and videos). Creators see their points in the app (Points sheet).
 - Conversion rate becomes a ranking signal in `feedRank.ts` (small weight, with a cold-start prior), so videos that sell surface more.
 
 ### Data model (sketch)
 ```
 Click        id, videoId, siteId, creatorSessionId, token (unique), ipHash, createdAt
 Conversion   id, clickId, siteId, externalOrderId (unique per site), amount, currency, createdAt
-Payout entry id, conversionId, creatorSessionId, amount, currency, status (pending|approved|paid|reversed)
-Site         + unitsPerPoint, + postbackSecret  (commissionPct is deprecated)
+PointEntry   id, sessionId, kind (earn|spend|refund|reversal|adjust), points, status, conversionId (unique)
+Site         + unitsPerPoint, + postbackSecret
 ```
 
 ### Build notes
 - Prisma migration for the tables above, plus the two Site columns. Hand-check the SQL; Prisma can't run in every environment.
 - Postbacks must be HMAC-signed and idempotent. Rate-limit `/go` and de-duplicate rapid repeat clicks.
-- Payouts start as a **ledger only** (status and balance). Real payment rails (e.g. mobile money, bank, PayPal) come after the ledger is proven.
+- Rewards are **points only**: a ledger with no cash value and no payment rails. Points buy product promotions and nothing else.
 - Privacy: store hashed identifiers, document retention, honour consent where required.
-- Admin: new permissions `attribution.view` and `payouts.manage`, with audit-log entries on status changes.
+- Admin: permissions `attribution.view`, `points.manage` and `promotions.manage`, with audit-log entries on changes.
 
 ### Mobile (Expo / React Native)
 - **Outbound links:** in `mobile/src/components/VideoCard.tsx`, the Shop chip and the per-site "see all" links in `sheets/FindSheet.tsx` currently open the product URL directly with `Linking.openURL`. Change them to open `${API_BASE}/go/:videoId/:productId` so every tap is logged. Keep the direct URL as a fallback if the redirect call fails.
 - **Click token:** `/go` redirects with a click token appended to the product URL; shops pass it back in the postback. No extra mobile code is needed for that.
-- **Earnings screen:** add a "Earnings" row to `sheets/SettingsSheet.tsx` that opens a new `sheets/EarningsSheet.tsx` (balance, pending vs approved, last 20 entries). Add `api.getEarnings()` in `mobile/src/api.ts` and the matching types in `mobile/src/types.ts`.
+- **Points screen:** `sheets/PointsSheet.tsx` shows the balance, what is on hold and the ledger (`GET /api/points`).
 - **Offline/slow network:** show the product page in the system browser (`Linking`), not a WebView, so the shop's own checkout and sign-in work normally.
 - **Privacy:** send the existing session id only; add no device identifiers, and mention click tracking in the in-app privacy text.
 
@@ -134,7 +134,7 @@ Video         productUrl/productTitle kept for one release as a fallback, then r
 
 | Order | Feature | Why here | Effort |
 |---|---|---|---|
-| 1 | Attribution and payouts | Smallest build, and the prerequisite for the business model and for measuring #2 and #3 | Medium |
+| 1 | Attribution and points | Smallest build, and the prerequisite for the business model and for measuring #2 and #3 | Medium |
 | 2 | Embeds and open spec | Distribution; every embed carries attribution from #1 | Medium |
 | 3 | Shoppable moments | Largest build (new table, keyframe AI, tagging UI on web and mobile) and best layered on a measured pipeline | Large |
 
@@ -153,6 +153,6 @@ Video         productUrl/productTitle kept for one release as a fallback, then r
 
 ## Out of scope for this document
 
-- Payment-rail integrations and payout compliance (KYC, tax) by country.
+- Any cash or payment-rail feature (the product is points only by design).
 - Multilingual captions and translation (a natural follow-up for global reach).
 - Moderation tooling for brand-safety on shoppable content.

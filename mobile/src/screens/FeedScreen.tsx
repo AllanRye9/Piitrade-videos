@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
@@ -9,6 +9,13 @@ import { usePagedVideos } from '../lib/usePagedVideos';
 import { useApp } from '../state/AppContext';
 import { colors, radius, space } from '../theme';
 
+type FeedMode = 'latest' | 'forYou' | 'trending';
+const MODES: { id: FeedMode; label: string }[] = [
+  { id: 'latest', label: 'Latest' },
+  { id: 'forYou', label: 'For You' },
+  { id: 'trending', label: 'Trending' },
+];
+
 /**
  * The home screen: the latest videos, one at a time, with search, notifications, upload and profile in the top bar.
  * Loading, failing and having nothing to show each have their own screen with a way forward; nothing here throws.
@@ -16,7 +23,13 @@ import { colors, radius, space } from '../theme';
 export default function FeedScreen() {
   const app = useApp();
   const insets = useSafeAreaInsets();
-  const feed = usePagedVideos((cursor) => api.listVideos(cursor), 'feed');
+  // Latest (paged), For You and Trending (one ranked list each). Switching restarts the list; videos you mark
+  // "Not interested" leave it at once.
+  const [mode, setMode] = useState<FeedMode>('latest');
+  const feed = usePagedVideos(
+    (cursor) => (mode === 'forYou' ? api.getForYouVideos() : mode === 'trending' ? api.getTrendingVideos() : api.listVideos(cursor)),
+    `feed:${mode}`,
+  );
 
   // A page (Discover, a profile, a hashtag…) covers the feed: hold the video underneath.
   const covered = app.pages.length > 0;
@@ -93,6 +106,21 @@ export default function FeedScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.modes} accessibilityRole="tablist">
+        {MODES.map((m) => (
+          <Pressable
+            key={m.id}
+            onPress={() => setMode(m.id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === m.id }}
+            hitSlop={6}
+            style={[styles.mode, mode === m.id && styles.modeOn]}
+          >
+            <Text style={[styles.modeText, mode === m.id && styles.modeTextOn]}>{m.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       <View style={styles.stage}>
         {body}
         {feed.refreshError && feed.videos.length > 0 && (
@@ -116,6 +144,11 @@ const styles = StyleSheet.create({
   logoLetter: { color: '#fff', fontSize: 18, fontWeight: '900' },
   brand: { color: colors.text, fontSize: 17, fontWeight: '800' },
   brandSoft: { color: colors.textFaint, fontWeight: '600' },
+  modes: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: colors.bg },
+  mode: { paddingHorizontal: space.lg, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.surfaceRaised },
+  modeOn: { backgroundColor: colors.brand },
+  modeText: { color: colors.textMuted, fontSize: 13, fontWeight: '700' },
+  modeTextOn: { color: '#fff' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   title: { color: colors.text, fontSize: 18, fontWeight: '800' },
   sub: { color: colors.textMuted, fontSize: 14, textAlign: 'center' },

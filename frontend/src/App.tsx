@@ -25,6 +25,16 @@ const UploadModal = lazy(() => import('./features/upload/UploadModal'));
 // without building real-time infrastructure for it.
 const NOTIFICATION_POLL_MS = 30_000;
 
+/** Runs a feed request, and once more shortly after if it fails (a cold server or a dropped connection often clears at once). */
+async function withRetry<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch {
+    await new Promise((r) => setTimeout(r, 700));
+    return run();
+  }
+}
+
 export default function App() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,6 +54,12 @@ export default function App() {
   // Each feed request (latest / trending / search) takes a ticket; only the newest ticket may write results. Without
   // this, a slow earlier response (say the initial feed) lands after a search or tab switch and overwrites it.
   const feedTicket = useRef(0);
+  // The tab and search state as of now, for callbacks that outlive a render (the search box's debounce fires after
+  // the tab may have changed).
+  const modeRef = useRef<FeedMode>('latest');
+  const searchingRef = useRef(false);
+  modeRef.current = mode;
+  searchingRef.current = searching;
 
   // Registered once, here, rather than per-VideoCard — it only needs
   // one document-level listener for the whole app, and mounting
@@ -74,8 +90,7 @@ export default function App() {
     setError(null);
     setSearching(false);
     const ticket = ++feedTicket.current;
-    api
-      .listVideos()
+    withRetry(() => api.listVideos())
       .then((res) => {
         if (ticket !== feedTicket.current) return;
         setVideos(res.videos);
@@ -91,8 +106,7 @@ export default function App() {
     setSearching(false);
     setNextCursor(null); // trending has no further pages to load
     const ticket = ++feedTicket.current;
-    api
-      .getTrendingVideos()
+    withRetry(() => api.getTrendingVideos())
       .then((res) => { if (ticket === feedTicket.current) setVideos(res.videos); })
       .catch((err) => { if (ticket === feedTicket.current) setError(err instanceof Error ? err.message : 'Failed to load trending videos'); })
       .finally(() => { if (ticket === feedTicket.current) setLoading(false); });
@@ -104,8 +118,7 @@ export default function App() {
     setSearching(false);
     setNextCursor(null); // like trending, a capped list with no further pages
     const ticket = ++feedTicket.current;
-    api
-      .getForYouVideos()
+    withRetry(() => api.getForYouVideos())
       .then((res) => { if (ticket === feedTicket.current) setVideos(res.videos); })
       .catch((err) => { if (ticket === feedTicket.current) setError(err instanceof Error ? err.message : 'Failed to load your feed'); })
       .finally(() => { if (ticket === feedTicket.current) setLoading(false); });
@@ -113,6 +126,7 @@ export default function App() {
 
   function switchMode(next: FeedMode) {
     setMode(next);
+    modeRef.current = next;
     if (next === 'trending') loadTrending();
     else if (next === 'forYou') loadForYou();
     else loadAll();
@@ -145,7 +159,9 @@ export default function App() {
 
   function handleSearch(query: string) {
     if (!query) {
-      switchMode(mode);
+      // The search box reports an empty query when the page opens and whenever it is cleared. Only a real search needs
+      // undoing; otherwise this would reload (and, on a quick tab change, overwrite) the feed that is already showing.
+      if (searchingRef.current) switchMode(modeRef.current);
       return;
     }
     setLoading(true);
@@ -203,7 +219,7 @@ export default function App() {
                   title="Couldn’t load videos"
                   hint={error}
                   action={
-                    <button type="button" onClick={loadAll} className={btnPrimary}>
+                    <button type="button" onClick={() => switchMode(mode)} className={btnPrimary}>
                       Try again
                     </button>
                   }

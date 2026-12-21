@@ -1,11 +1,7 @@
 import { Router, Response } from 'express';
 import { prisma } from '../../db';
 import { AuthedRequest, requirePermission } from '../../middleware/requireAdmin';
-import { HttpError } from '../../lib/core/httpError';
-import { audit } from '../../lib/core/audit';
-import { canTransition, PAYOUT_STATUSES } from '../../lib/shops/attribution';
 import { fromMinor } from '../../lib/core/money';
-import { pageMeta, parsePage } from '../../lib/core/pagination';
 import { compare, holdoutPct, summarize, utcDay, CohortSums } from '../../lib/feed/guardrail';
 
 const router = Router();
@@ -24,7 +20,7 @@ router.get('/overview', requirePermission('attribution.view'), async (req: Authe
   const [sites, clicksBySite, convs, clicksByVideo, clicksByCreator, savesBySite] = await Promise.all([
     prisma.site.findMany({ select: { id: true, name: true } }),
     prisma.click.groupBy({ by: ['siteId'], where: clickWhere, _count: { _all: true } }),
-    prisma.conversion.findMany({ where: convWhere, select: { siteId: true, amountMinor: true, currency: true, click: { select: { videoId: true, creatorSessionId: true } }, payout: { select: { amountMinor: true, status: true } } }, take: 20000 }),
+    prisma.conversion.findMany({ where: convWhere, select: { siteId: true, amountMinor: true, currency: true, click: { select: { videoId: true, creatorSessionId: true } } }, take: 20000 }),
     prisma.click.groupBy({ by: ['videoId'], where: { ...clickWhere, videoId: { not: null } }, _count: { _all: true }, orderBy: { _count: { videoId: 'desc' } }, take: 50 }),
     prisma.click.groupBy({ by: ['creatorSessionId'], where: { ...clickWhere, creatorSessionId: { not: null } }, _count: { _all: true }, orderBy: { _count: { creatorSessionId: 'desc' } }, take: 50 }),
     prisma.savedItem.groupBy({ by: ['siteId'], where: saveWhere, _count: { _all: true } }),
@@ -41,11 +37,11 @@ router.get('/overview', requirePermission('attribution.view'), async (req: Authe
   }
 
   const videoStats = new Map<string, { clicks: number; conversions: number }>();
-  const creatorStats = new Map<string, { clicks: number; conversions: number; earned: Record<string, number> }>();
+  const creatorStats = new Map<string, { clicks: number; conversions: number }>();
   for (const v of clicksByVideo as any[]) videoStats.set(v.videoId, { clicks: v._count._all, conversions: 0 });
-  for (const c of clicksByCreator as any[]) creatorStats.set(c.creatorSessionId, { clicks: c._count._all, conversions: 0, earned: {} });
+  for (const c of clicksByCreator as any[]) creatorStats.set(c.creatorSessionId, { clicks: c._count._all, conversions: 0 });
 
-  const totals = { saves: totalSaves, clicks: 0, conversions: convs.length, revenue: {} as Record<string, number>, credited: {} as Record<string, number> };
+  const totals = { saves: totalSaves, clicks: 0, conversions: convs.length, revenue: {} as Record<string, number> };
   for (const c of clicksBySite as any[]) totals.clicks += c._count._all;
   for (const cv of convs as any[]) {
     const r = row(cv.siteId);
@@ -58,9 +54,7 @@ router.get('/overview', requirePermission('attribution.view'), async (req: Authe
     if (cr && creatorStats.has(cr)) {
       const cs = creatorStats.get(cr)!;
       cs.conversions += 1;
-      if (cv.payout && cv.payout.status !== 'reversed') cs.earned[cv.currency] = (cs.earned[cv.currency] || 0) + fromMinor(cv.payout.amountMinor);
     }
-    if (cv.payout && cv.payout.status !== 'reversed') totals.credited[cv.currency] = (totals.credited[cv.currency] || 0) + fromMinor(cv.payout.amountMinor);
   }
 
   // Points the shops' sales earned creators in this period (whole programme; the points ledger has no per-shop split).
@@ -128,48 +122,6 @@ router.get('/guardrail', requirePermission('attribution.view'), async (req: Auth
     comparison: compare(exposed, holdout),
     funnel,
   });
-});
-
-// GET /api/admin/attribution/payouts?status=&page=
-router.get('/payouts', requirePermission('payouts.view'), async (req: AuthedRequest, res: Response) => {
-  const { page, limit, skip, take } = parsePage(req, 25);
-  const status = String(req.query.status || '');
-  const where: any = status ? { status } : {};
-  const [total, rows] = await Promise.all([
-    prisma.payoutEntry.count({ where }),
-    prisma.payoutEntry.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take, include: { conversion: { select: { externalOrderId: true, amountMinor: true, site: { select: { name: true } }, click: { select: { video: { select: { title: true } } } } } } } }),
-  ]);
-  const profiles = await prisma.sessionProfile.findMany({ where: { sessionId: { in: [...new Set((rows as any[]).map((r) => r.creatorSessionId as string))] } }, select: { sessionId: true, handle: true } });
-  const handle = new Map<string, string | null>(profiles.map((p: any) => [p.sessionId as string, p.handle as string | null]));
-  res.json({
-    entries: (rows as any[]).map((r) => ({
-      id: r.id,
-      creator: handle.get(r.creatorSessionId) ?? 'unknown',
-      amount: fromMinor(r.amountMinor),
-      currency: r.currency,
-      status: r.status,
-      createdAt: r.createdAt,
-      site: r.conversion?.site?.name ?? '',
-      orderId: r.conversion?.externalOrderId ?? '',
-      orderAmount: r.conversion ? fromMinor(r.conversion.amountMinor) : 0,
-      videoTitle: r.conversion?.click?.video?.title ?? null,
-    })),
-    ...pageMeta(page, limit, total),
-  });
-});
-
-// PATCH /api/admin/attribution/payouts/:id  { status }
-router.patch('/payouts/:id', requirePermission('payouts.manage'), async (req: AuthedRequest, res: Response) => {
-  const next = String(req.body?.status || '');
-  if (!(PAYOUT_STATUSES as readonly string[]).includes(next)) throw new HttpError(400, `status must be one of ${PAYOUT_STATUSES.join(', ')}`);
-  const entry = await prisma.payoutEntry.findUnique({ where: { id: req.params.id } });
-  if (!entry) throw new HttpError(404, 'Payout entry not found');
-  if (!canTransition(entry.status, next)) throw new HttpError(409, `Can’t move a ${entry.status} entry to ${next}`);
-  // Conditional on the current status so two admins can't both apply a transition.
-  const changed = await prisma.payoutEntry.updateMany({ where: { id: entry.id, status: entry.status }, data: { status: next } });
-  if (changed.count === 0) throw new HttpError(409, 'This entry was just changed by someone else — reload and try again');
-  audit(req, 'payout.status', 'payout', entry.id, `${entry.status} → ${next}`);
-  res.json({ ok: true, status: next });
 });
 
 export default router;

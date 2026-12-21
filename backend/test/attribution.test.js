@@ -20,12 +20,8 @@ test('toMinor parses amounts exactly and rejects junk', () => {
   assert.equal(M.toMinor(0.1 + 0.2), BigInt(30)); // float noise rounds away
   for (const bad of [0, -5, 'abc', NaN, Infinity, null, undefined, 1e13]) assert.equal(M.toMinor(bad), null, String(bad));
 });
-test('commissionMinor rounds to a minor unit and clamps pct', () => {
-  assert.equal(M.commissionMinor(BigInt(10000), 5), BigInt(500));
-  assert.equal(M.commissionMinor(BigInt(333), 10), BigInt(33));
-  assert.equal(M.commissionMinor(BigInt(1000), 150), BigInt(1000));
-  assert.equal(M.commissionMinor(BigInt(1000), -4), BigInt(0));
-  assert.equal(M.commissionMinor(BigInt(1000), NaN), BigInt(0));
+test('commissionMinor no longer exists: there is no cash commission', () => {
+  assert.equal(M.commissionMinor, undefined);
 });
 
 // ---- URLs
@@ -93,14 +89,9 @@ test('parseConversion validates required fields', () => {
     assert.ok('error' in A.parseConversion(bad));
   }
 });
-test('payout status machine only allows sensible moves', () => {
-  assert.ok(A.canTransition('pending', 'approved'));
-  assert.ok(A.canTransition('approved', 'paid'));
-  assert.ok(A.canTransition('paid', 'reversed'));
-  assert.ok(!A.canTransition('paid', 'pending'));
-  assert.ok(!A.canTransition('reversed', 'approved'));
-  assert.ok(!A.canTransition('pending', 'paid'));
-  assert.ok(!A.canTransition('nonsense', 'paid'));
+test('the cash payout status machine is gone', () => {
+  assert.equal(A.canTransition, undefined);
+  assert.equal(A.PAYOUT_STATUSES, undefined);
 });
 
 // ---- ranking
@@ -238,6 +229,8 @@ test('isPublicHttpUrl blocks loopback, private ranges and non-http', () => {
   assert.ok(isPublicHttpUrl('http://172.15.0.1')); // outside 172.16–31
 });
 test('new permissions exist and imply view', () => {
-  for (const p of ['sites.view', 'sites.edit', 'attribution.view', 'payouts.view', 'payouts.manage']) assert.ok(ALL_PERMISSIONS.includes(p), p);
-  assert.deepEqual(normalizePermissions(['payouts.manage']), ['payouts.view', 'payouts.manage']);
+  for (const p of ['sites.view', 'sites.edit', 'attribution.view', 'points.manage', 'promotions.manage']) assert.ok(ALL_PERMISSIONS.includes(p), p);
+  assert.deepEqual(normalizePermissions(['points.manage']), ['points.view', 'points.manage']);
+  // retired with the cash and mobile-money systems: stored roles that still list them lose them
+  assert.deepEqual(normalizePermissions(['payouts.manage', 'payments.view', 'sites.view']), ['sites.view']);
 });

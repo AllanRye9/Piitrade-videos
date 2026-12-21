@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 
 // ---- in-memory stand-in for the parts of Prisma the attribution routes use
-const site = { id: 's1', slug: 'shop', name: 'Shop', baseUrl: 'https://shop.com', active: true, commissionPct: 10, unitsPerPoint: 0, postbackSecret: 'sec-123' };
-const db = { videos: [{ id: 'v1', uploaderSessionId: 'creator' }], products: [{ id: 'p1', videoId: 'v1', url: 'https://shop.com/p/1', siteId: 's1', site }], clicks: [], conversions: [], payouts: [], points: [], notes: [] };
+const site = { id: 's1', slug: 'shop', name: 'Shop', baseUrl: 'https://shop.com', active: true, unitsPerPoint: 0, postbackSecret: 'sec-123' };
+const db = { videos: [{ id: 'v1', uploaderSessionId: 'creator' }], products: [{ id: 'p1', videoId: 'v1', url: 'https://shop.com/p/1', siteId: 's1', site }], clicks: [], conversions: [], points: [], notes: [] };
 let seq = 0;
 const match = (row, where) => Object.entries(where).every(([k, v]) => (v && typeof v === 'object' && 'gte' in v ? row[k] >= v.gte : row[k] === v));
 const fake = {
@@ -21,10 +21,6 @@ const fake = {
       if (db.conversions.some((c) => c.siteId === data.siteId && c.externalOrderId === data.externalOrderId)) throw Object.assign(new Error('dup'), { code: 'P2002' });
       const row = { id: `cv${++seq}`, createdAt: new Date(), ...data }; db.conversions.push(row); return row;
     },
-  },
-  payoutEntry: {
-    create: async ({ data }) => { const row = { id: `p${++seq}`, status: 'pending', createdAt: new Date(), ...data }; db.payouts.push(row); return row; },
-    groupBy: async () => [], findMany: async () => [],
   },
   pointEntry: {
     create: async ({ data }) => { const row = { id: `pt${++seq}`, createdAt: new Date(), ...data }; db.points.push(row); return row; },
@@ -121,7 +117,6 @@ test('a signed conversion credits the creator points (1 per 10,000 by default), 
   assert.equal(entry.points, 5);
   assert.equal(entry.status, 'pending'); // default 7-day hold
   assert.ok(entry.availableAt > new Date());
-  assert.equal(db.payouts.length, 0, 'no cash ledger entry is created any more');
   assert.ok(db.notes.some((n) => n.recipientSessionId === 'creator' && n.type === 'points'));
 });
 
@@ -168,5 +163,4 @@ test('a creator buying through their own link is recorded but earns nothing', as
   assert.equal(r.status, 201);
   assert.equal(out.selfReferral, true);
   assert.equal(out.credited, false);
-  assert.equal(db.payouts.some((p) => p.conversionId === out.conversionId), false);
 });

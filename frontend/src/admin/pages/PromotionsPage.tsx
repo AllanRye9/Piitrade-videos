@@ -4,7 +4,7 @@ import { adminApi, PromotionApplicationRecord, PromotionPackage, PromotionStatus
 import { useAdminAuth } from '../AdminAuthContext';
 import { useDebounced, useFetch } from '../hooks';
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, FormModal, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, Table, Td, Th, Toolbar, fmtDate, fmtDateTime, inputCls, useToast } from '../ui';
-import { NETWORK_LABEL, PROMOTION_LABEL, PaymentBadge, PromotionBadge, Section, TabBar, Timeline, fmtUgx } from './rewardsShared';
+import { PROMOTION_LABEL, PromotionBadge, Section, TabBar, Timeline, fmtPoints } from './rewardsShared';
 
 const STATUS_ORDER: PromotionStatus[] = ['pending_review', 'approved', 'active', 'suspended', 'completed', 'rejected', 'cancelled', 'lapsed'];
 
@@ -12,29 +12,23 @@ type Dialog = 'approve' | 'reject' | 'suspend' | 'extend' | 'cancel' | 'note' | 
 
 function ApproveDialog({ app, onClose, onDone }: { app: PromotionApplicationRecord; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
-  const [fee, setFee] = useState(String(app.package?.feeUgx ?? 0));
   const [pts, setPts] = useState(String(app.package?.pointsCost ?? 0));
   const [note, setNote] = useState('');
   return (
     <FormModal
       title={`Approve · ${app.title}`}
-      submitLabel={Number(fee) === 0 ? 'Approve and go live' : 'Approve'}
+      submitLabel={Number(pts) === 0 ? 'Approve and go live' : 'Approve'}
       onClose={onClose}
       onSubmit={async () => {
-        await adminApi.approvePromotion(app.id, { feeUgx: Number(fee), pointsCost: Number(pts), note: note.trim() || undefined });
-        toast(Number(fee) === 0 ? 'Approved — the promotion is live' : 'Approved — the applicant has been asked to pay');
+        await adminApi.approvePromotion(app.id, { pointsCost: Number(pts), note: note.trim() || undefined });
+        toast(Number(pts) === 0 ? 'Approved — the promotion is live' : 'Approved — the applicant has been asked to pay with points');
         onDone();
       }}
     >
-      <p className="text-fg-muted text-sm">The applicant is told the fee and has the payment window to pay it. Nothing is charged until they do.</p>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Fee (UGX)" hint="Set 0 to sponsor this promotion: it goes live straight away.">
-          <input required type="number" min={0} step={1} value={fee} onChange={(e) => setFee(e.target.value)} className={inputCls} />
-        </Field>
-        <Field label="Price in points" hint="0 = cannot be paid with points.">
-          <input required type="number" min={0} step={1} value={pts} onChange={(e) => setPts(e.target.value)} className={inputCls} />
-        </Field>
-      </div>
+      <p className="text-fg-muted text-sm">The applicant is told the price in points and has the payment window to pay it. No points are spent until they do.</p>
+      <Field label="Price in points" hint="Set 0 to sponsor this promotion: it goes live straight away.">
+        <input required type="number" min={0} step={1} value={pts} onChange={(e) => setPts(e.target.value)} className={inputCls} />
+      </Field>
       <Field label="Message to the applicant (optional)">
         <textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className={inputCls} />
       </Field>
@@ -75,7 +69,7 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
         <div className="space-y-6">
           <div className="flex flex-wrap items-center gap-2">
             <PromotionBadge status={app.status} />
-            {app.paidWith && <Badge tone="green">Paid with {app.paidWith === 'momo' ? 'mobile money' : app.paidWith}</Badge>}
+            {app.paidWith && <Badge tone="green">{app.paidWith === 'free' ? 'Free (sponsored)' : 'Paid with points'}</Badge>}
           </div>
 
           <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
@@ -84,7 +78,7 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
             <div className="sm:col-span-2"><dt className="text-fg-faint text-xs">Product</dt><dd><a href={app.productUrl} target="_blank" rel="noreferrer noopener" className="text-sky-300 underline break-all">{app.productUrl}</a></dd></div>
             {app.description && <div className="sm:col-span-2"><dt className="text-fg-faint text-xs">Description</dt><dd className="text-fg whitespace-pre-wrap">{app.description}</dd></div>}
             <div><dt className="text-fg-faint text-xs">Package</dt><dd className="text-white">{app.package ? `${app.package.name} · ${app.package.durationDays} days` : '—'}</dd></div>
-            <div><dt className="text-fg-faint text-xs">Fee</dt><dd className="text-white tabular-nums">{app.status === 'pending_review' && app.package ? `${fmtUgx(app.package.feeUgx)} (package price)` : `${fmtUgx(app.feeUgx)}${app.pointsCost ? ` or ${app.pointsCost} points` : ''}`}</dd></div>
+            <div><dt className="text-fg-faint text-xs">Price</dt><dd className="text-white tabular-nums">{app.status === 'pending_review' && app.package ? `${fmtPoints(app.package.pointsCost)} (package price)` : fmtPoints(app.pointsCost)}</dd></div>
             {app.payBy && app.status === 'approved' && <div><dt className="text-fg-faint text-xs">Pay by</dt><dd className="text-white">{fmtDateTime(app.payBy)}</dd></div>}
             {app.startsAt && <div><dt className="text-fg-faint text-xs">Runs</dt><dd className="text-white">{fmtDate(app.startsAt)} → {fmtDate(app.endsAt)}</dd></div>}
             {app.status !== 'pending_review' && <div><dt className="text-fg-faint text-xs">Clicks while live</dt><dd className="text-white tabular-nums">{app.clicks}</dd></div>}
@@ -100,24 +94,6 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
               {['pending_review', 'approved', 'active', 'suspended', 'lapsed'].includes(app.status) && <Button variant="danger" onClick={() => setDialog('cancel')}>Cancel…</Button>}
             </div>
           )}
-
-          <Section title="Payments">
-            {data.payments.length === 0 ? <p className="text-fg-faint text-sm">No payment attempts yet.</p> : (
-              <ul className="space-y-2">
-                {data.payments.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm bg-white/5 rounded-tile px-3 py-2">
-                    <span className="text-white font-medium tabular-nums">{fmtUgx(p.amountUgx)}</span>
-                    <span className="text-fg-muted">{NETWORK_LABEL[p.provider] ?? p.provider} · {p.phone}</span>
-                    <PaymentBadge status={p.status} />
-                    {p.manual && <Badge tone="blue">Recorded by hand</Badge>}
-                    <span className="text-fg-faint text-xs ml-auto">{p.ref} · {fmtDateTime(p.createdAt)}</span>
-                    {p.failureReason && p.status !== 'successful' && <span className="basis-full text-red-300/80 text-xs">{p.failureReason}</span>}
-                    {p.followUp && !p.followUpResolvedAt && <span className="basis-full text-amber-300 text-xs">Needs follow-up: {p.followUp}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
 
           <Section title="Follow-up history">
             <Timeline items={data.events.map((e) => ({ id: e.id, title: e.label, detail: e.detail, meta: e.actor, at: e.createdAt, tone: e.internal ? 'internal' : undefined }))} />
@@ -147,7 +123,7 @@ function ApplicationModal({ id, onClose, onChanged }: { id: string; onClose: () 
           {app.paidWith && app.paidWith !== 'free' && (
             <label className="flex items-start gap-2 text-sm text-fg">
               <input type="checkbox" className="mt-1" checked={refund} onChange={(e) => setRefund(e.target.checked)} />
-              <span>{app.paidWith === 'points' ? 'Give the points back' : 'Flag the mobile-money payment for a refund'}<span className="block text-fg-faint text-xs">{app.paidWith === 'points' ? 'The points return to the applicant straight away.' : 'Money is not sent back automatically: finance sends it by hand and clears the flag in Payments.'}</span></span>
+              <span>Give the points back<span className="block text-fg-faint text-xs">The points return to the applicant straight away.</span></span>
             </label>
           )}
         </FormModal>
@@ -167,7 +143,6 @@ function PackageDialog({ pkg, onClose, onDone }: { pkg: PromotionPackage | null;
   const [name, setName] = useState(pkg?.name ?? '');
   const [description, setDescription] = useState(pkg?.description ?? '');
   const [durationDays, setDays] = useState(String(pkg?.durationDays ?? 7));
-  const [feeUgx, setFee] = useState(String(pkg?.feeUgx ?? 20000));
   const [pointsCost, setPts] = useState(String(pkg?.pointsCost ?? 100));
   const [sortOrder, setSort] = useState(String(pkg?.sortOrder ?? 0));
   const [active, setActive] = useState(pkg?.active ?? true);
@@ -176,7 +151,7 @@ function PackageDialog({ pkg, onClose, onDone }: { pkg: PromotionPackage | null;
       title={pkg ? `Edit ${pkg.name}` : 'New package'}
       onClose={onClose}
       onSubmit={async () => {
-        const body = { name, description, durationDays: Number(durationDays), feeUgx: Number(feeUgx), pointsCost: Number(pointsCost), sortOrder: Number(sortOrder), active };
+        const body = { name, description, durationDays: Number(durationDays), pointsCost: Number(pointsCost), sortOrder: Number(sortOrder), active };
         if (pkg) await adminApi.updatePromotionPackage(pkg.id, body); else await adminApi.createPromotionPackage(body);
         toast('Package saved');
         onDone();
@@ -187,8 +162,7 @@ function PackageDialog({ pkg, onClose, onDone }: { pkg: PromotionPackage | null;
       <div className="grid grid-cols-2 gap-3">
         <Field label="Duration (days)"><input required type="number" min={1} max={365} value={durationDays} onChange={(e) => setDays(e.target.value)} className={inputCls} /></Field>
         <Field label="Show order"><input type="number" min={0} value={sortOrder} onChange={(e) => setSort(e.target.value)} className={inputCls} /></Field>
-        <Field label="Fee (UGX)" hint="0 = free"><input required type="number" min={0} step={1} value={feeUgx} onChange={(e) => setFee(e.target.value)} className={inputCls} /></Field>
-        <Field label="Price in points" hint="0 = money only"><input required type="number" min={0} step={1} value={pointsCost} onChange={(e) => setPts(e.target.value)} className={inputCls} /></Field>
+        <Field label="Price in points" hint="0 = free (sponsored)"><input required type="number" min={0} step={1} value={pointsCost} onChange={(e) => setPts(e.target.value)} className={inputCls} /></Field>
       </div>
       <label className="flex items-center gap-2 text-sm text-fg"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Offered to users</label>
     </FormModal>
@@ -209,14 +183,13 @@ function Packages() {
       {error && <ErrorState message={error} onRetry={reload} />}
       {data && (data.packages.length === 0 ? <EmptyState title="No packages" hint="Add one so users can apply." /> : (
         <Table>
-          <thead><tr><Th>Package</Th><Th>Duration</Th><Th>Fee</Th><Th>Points</Th><Th>Applications</Th><Th>Status</Th><Th className="text-right">Actions</Th></tr></thead>
+          <thead><tr><Th>Package</Th><Th>Duration</Th><Th>Price</Th><Th>Applications</Th><Th>Status</Th><Th className="text-right">Actions</Th></tr></thead>
           <tbody>
             {data.packages.map((p) => (
               <tr key={p.id}>
                 <Td><p className="text-white font-medium">{p.name}</p><p className="text-fg-faint text-xs">{p.description}</p></Td>
                 <Td className="tabular-nums">{p.durationDays} days</Td>
-                <Td className="tabular-nums">{fmtUgx(p.feeUgx)}</Td>
-                <Td className="tabular-nums">{p.pointsCost || <span className="text-fg-faint">money only</span>}</Td>
+                <Td className="tabular-nums">{p.pointsCost ? fmtPoints(p.pointsCost) : <span className="text-fg-faint">free</span>}</Td>
                 <Td className="tabular-nums">{p.applications ?? 0}</Td>
                 <Td><Badge tone={p.active ? 'green' : 'neutral'}>{p.active ? 'Offered' : 'Off'}</Badge></Td>
                 <Td className="text-right whitespace-nowrap">
@@ -246,7 +219,7 @@ export default function PromotionsPage() {
 
   return (
     <>
-      <PageHeader title="Promotions" subtitle="Users apply to have a product promoted. You review it and quote the fee; they pay with MTN or Airtel mobile money, or with points." />
+      <PageHeader title="Promotions" subtitle="Users apply to have a product promoted. You review it and set its price in points; they pay with the points they have earned." />
       <TabBar value={tab} onChange={setTab} tabs={[{ id: 'applications', label: waiting ? `Applications (${waiting} to review)` : 'Applications' }, { id: 'packages', label: 'Packages' }]} />
       {tab === 'packages' ? <Packages /> : (
         <>
@@ -264,14 +237,14 @@ export default function PromotionsPage() {
           ) : (
             <>
               <Table>
-                <thead><tr><Th>Reference</Th><Th>Applicant</Th><Th>Product</Th><Th>Fee</Th><Th>Applied</Th><Th>Status</Th><Th className="text-right">Actions</Th></tr></thead>
+                <thead><tr><Th>Reference</Th><Th>Applicant</Th><Th>Product</Th><Th>Price</Th><Th>Applied</Th><Th>Status</Th><Th className="text-right">Actions</Th></tr></thead>
                 <tbody>
                   {data.applications.map((a) => (
                     <tr key={a.id}>
                       <Td className="text-fg-muted font-mono text-xs">{a.ref}</Td>
                       <Td className="text-white">{a.applicant?.handle ? `@${a.applicant.handle}` : '—'}</Td>
                       <Td className="max-w-[260px]"><p className="text-white truncate">{a.title}</p><p className="text-fg-faint text-xs truncate">{a.shop?.name} · {a.package?.name}</p></Td>
-                      <Td className="tabular-nums whitespace-nowrap">{fmtUgx(a.status === 'pending_review' ? a.package?.feeUgx ?? 0 : a.feeUgx)}</Td>
+                      <Td className="tabular-nums whitespace-nowrap">{fmtPoints(a.status === 'pending_review' ? a.package?.pointsCost ?? 0 : a.pointsCost)}</Td>
                       <Td className="whitespace-nowrap">{fmtDateTime(a.createdAt)}</Td>
                       <Td><PromotionBadge status={a.status} /></Td>
                       <Td className="text-right"><Button size="sm" variant={a.status === 'pending_review' ? 'primary' : 'secondary'} onClick={() => setOpen(a.id)}>{a.status === 'pending_review' ? 'Review' : 'Open'}</Button></Td>

@@ -11,7 +11,7 @@ Set `ADMIN_SETUP_CODE` on the server so nobody can claim a fresh deployment befo
 ## Roles
 * **Primary admin** — everything, plus *Admins & roles*, *Activity log* and *System*.
 * **Secondary admins** — only the permissions the primary ticks (users, videos, comments, reports, products, locations,
-  shops, attribution, payouts, **Site & app settings**). Non-view permissions imply view.
+  shops, attribution, points, promotions, **Site & app settings**). Non-view permissions imply view.
 
 ## Dashboard
 Range selector (7 / 30 / 90 days). Each KPI card shows the total, the change against the previous period of the same length
@@ -40,7 +40,7 @@ drops the shop-search and settings caches.
 
 ## Other pages
 Users · Videos · Comments · Reports · Products · Locations · Shops · **Partner applications** (see `PARTNERS.md`) ·
-Attribution · Payouts · Admins & roles · Activity log · My account.
+Attribution · Promotions · Points · Admins & roles · Activity log · My account.
 
 ## Video curation: delete, hide, position
 

@@ -13,6 +13,7 @@ import { formatNumber, shortDay } from '../lib/format';
 /** Words for one ledger line. Positive = points in, negative = points out. */
 function describe(e: PointEntry): { title: string; detail: string; tone: 'in' | 'out' | 'muted' } {
   if (e.kind === 'earn') {
+    if (e.note.startsWith('Daily check-in')) return { title: e.note, detail: 'Ready to use', tone: 'in' };
     if (e.status === 'pending') return { title: e.note || 'Sale', detail: e.availableAt ? `On hold until ${shortDay(e.availableAt)}` : 'On hold', tone: 'muted' };
     if (e.status === 'void') return { title: e.note || 'Sale', detail: 'Cancelled (the order was refunded)', tone: 'muted' };
     return { title: e.note || 'Sale', detail: 'Ready to use', tone: 'in' };
@@ -29,6 +30,22 @@ export default function PointsSheet() {
   const [data, setData] = useState<PointsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [gained, setGained] = useState<number | null>(null);
+
+  const checkIn = useCallback(async () => {
+    setChecking(true);
+    setError(null);
+    try {
+      const r = await api.checkInToday();
+      setGained(r.earned);
+      setData(await api.getPoints());
+    } catch (e) {
+      setError(errorMessage(e, 'Could not check in'));
+    } finally {
+      setChecking(false);
+    }
+  }, []);
 
   useEffect(() => {
     api.getPoints().then(setData).catch((e) => setError(errorMessage(e, 'Could not load your points')));
@@ -60,6 +77,25 @@ export default function PointsSheet() {
         {data && b && (
           <>
             {!data.enabled && <Text style={styles.paused}>Earning points is paused right now. Points you already have are safe.</Text>}
+            {data.checkIn.enabled && (
+              <View style={styles.card}>
+                <Text style={styles.cardLabel}>DAILY CHECK-IN</Text>
+                {data.checkIn.checkedInToday ? (
+                  <>
+                    <Text style={styles.checked}>{gained ? `+${formatNumber(gained)} ${gained === 1 ? 'point' : 'points'} earned. ` : ''}You're checked in today</Text>
+                    <Text style={styles.sub}>{data.checkIn.streak} {data.checkIn.streak === 1 ? 'day' : 'days'} in a row. Come back tomorrow{data.checkIn.daysToBonus > 0 ? ` — a bonus of ${formatNumber(data.checkIn.rules.streakBonus)} points is ${data.checkIn.daysToBonus === 1 ? 'tomorrow' : `${data.checkIn.daysToBonus} days away`}` : ''}.</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.sub}>
+                      {data.checkIn.streak > 0 ? `${data.checkIn.streak} ${data.checkIn.streak === 1 ? 'day' : 'days'} in a row. Keep it going.` : 'Check in once a day to earn points.'}
+                      {data.checkIn.rules.streakDays > 0 && data.checkIn.rules.streakBonus > 0 ? ` Every ${data.checkIn.rules.streakDays} days in a row adds a bonus of ${formatNumber(data.checkIn.rules.streakBonus)}.` : ''}
+                    </Text>
+                    <Button title={`Check in  +${formatNumber(data.checkIn.nextPoints)}`} icon="calendar-outline" busy={checking} onPress={checkIn} style={{ marginTop: space.sm }} />
+                  </>
+                )}
+              </View>
+            )}
             <View style={styles.card}>
               <Text style={styles.cardLabel}>YOU CAN USE</Text>
               <Text style={styles.big}>{formatNumber(b.available)} <Text style={styles.unit}>{b.available === 1 ? 'point' : 'points'}</Text></Text>
@@ -83,7 +119,7 @@ export default function PointsSheet() {
 
             {data.entries.length === 0 ? (
               <Text style={styles.empty}>
-                No points yet. When someone buys from a shop after tapping a product in your video, you earn points — at least {formatNumber(data.rules.minPointsPerSale)} for every sale.
+                No points yet. Check in each day, or earn at least {formatNumber(data.rules.minPointsPerSale)} for every sale when someone buys from a shop after tapping a product in your video.
               </Text>
             ) : (
               <View style={{ gap: space.sm }}>
@@ -120,6 +156,7 @@ const styles = StyleSheet.create({
   cardLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   big: { color: colors.text, fontSize: 38, fontWeight: '800' },
   unit: { fontSize: 16, fontWeight: '600', color: colors.textMuted },
+  checked: { color: colors.success, fontSize: 16, fontWeight: '700' },
   sub: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceHigh, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4, backgroundColor: colors.brand },

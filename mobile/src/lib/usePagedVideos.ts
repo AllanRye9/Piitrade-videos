@@ -68,7 +68,20 @@ export function usePagedVideos(fetchPage: (cursor: string | null) => Promise<Vid
       setRefreshing(true);
     }
     try {
-      const page = await fetchRef.current(null);
+      let page: VideoPage;
+      try {
+        page = await fetchRef.current(null);
+      } catch (first) {
+        // A cold server or a dropped connection often clears at once: try one more time before showing an error.
+        if (mine !== token.current) return;
+        await new Promise((r) => setTimeout(r, 700));
+        if (mine !== token.current) return;
+        try {
+          page = await fetchRef.current(null);
+        } catch {
+          throw first;
+        }
+      }
       if (mine !== token.current) return;
       cursor.current = page.nextCursor ?? null;
       setVideos(merge([], page.videos));

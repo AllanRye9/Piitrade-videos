@@ -16,6 +16,7 @@ export { normalizeAccounts, normalizeComments, normalizeNotifications } from './
 export { normalizePins, normalizeSavedItems, normalizeSites, normalizeSuggestions } from './products';
 export {
   normalizePointEntries,
+  normalizeCheckIn,
   normalizePointsSummary,
   normalizePromotionApplication,
   normalizePromotionApplications,

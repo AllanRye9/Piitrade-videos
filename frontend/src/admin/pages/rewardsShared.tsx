@@ -1,8 +1,8 @@
 import { ReactNode } from 'react';
-import { PaymentStatus, PromotionStatus } from '../adminApi';
+import { PromotionStatus } from '../adminApi';
 import { Badge, Card, fmtDateTime } from '../ui';
 
-export const fmtUgx = (n: number) => `UGX ${n.toLocaleString('en-US')}`;
+export const fmtPoints = (n: number) => `${n.toLocaleString('en-US')} point${n === 1 ? '' : 's'}`;
 
 export function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -18,7 +18,7 @@ type Tone = 'neutral' | 'green' | 'red' | 'amber' | 'orange' | 'blue';
 
 export const PROMOTION_LABEL: Record<PromotionStatus, string> = {
   pending_review: 'Needs review',
-  approved: 'Awaiting payment',
+  approved: 'Awaiting points',
   active: 'Live',
   suspended: 'Paused',
   completed: 'Finished',
@@ -29,20 +29,7 @@ export const PROMOTION_LABEL: Record<PromotionStatus, string> = {
 const PROMOTION_TONE: Record<PromotionStatus, Tone> = { pending_review: 'amber', approved: 'blue', active: 'green', suspended: 'orange', completed: 'neutral', rejected: 'red', cancelled: 'neutral', lapsed: 'neutral' };
 export const PromotionBadge = ({ status }: { status: PromotionStatus }) => <Badge tone={PROMOTION_TONE[status]}>{PROMOTION_LABEL[status]}</Badge>;
 
-export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
-  initiated: 'Starting',
-  pending: 'Waiting for payer',
-  successful: 'Paid',
-  failed: 'Failed',
-  expired: 'Expired',
-  cancelled: 'Cancelled',
-};
-const PAYMENT_TONE: Record<PaymentStatus, Tone> = { initiated: 'amber', pending: 'amber', successful: 'green', failed: 'red', expired: 'neutral', cancelled: 'neutral' };
-export const PaymentBadge = ({ status }: { status: PaymentStatus }) => <Badge tone={PAYMENT_TONE[status]}>{PAYMENT_LABEL[status]}</Badge>;
-
-export const NETWORK_LABEL: Record<string, string> = { mtn: 'MTN', airtel: 'Airtel', mock: 'Test' };
-
-/** A vertical trail of dated entries — used for an application's follow-up history and a payment's event log. */
+/** A vertical trail of dated entries — used for an application's follow-up history. */
 export function Timeline({ items }: { items: Array<{ id: string; title: string; detail?: string; meta: string; at: string; tone?: 'internal' }> }) {
   if (items.length === 0) return <p className="text-fg-faint text-sm">Nothing yet.</p>;
   return (

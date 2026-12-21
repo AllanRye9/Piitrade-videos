@@ -46,7 +46,6 @@ export async function ensureDefaultSite(): Promise<void> {
       apiType: 'piitrade',
       country: process.env.MARKETPLACE_COUNTRY || '',
       currency: process.env.MARKETPLACE_DEFAULT_CURRENCY || 'UGX',
-      commissionPct: Number(process.env.DEFAULT_COMMISSION_PCT) || 0,
       postbackSecret: newPostbackSecret(),
     },
   });

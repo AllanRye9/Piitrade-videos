@@ -236,13 +236,13 @@ export default function ShopsPage() {
   );
 }
 
-/** Deleting always works. This shows what goes with the shop, and when sales or payments are involved asks for the shop's name as a deliberate second step. */
+/** Deleting always works. This shows what goes with the shop, and when sales or promotions are involved asks for the shop's name as a deliberate second step. */
 function DeleteShopDialog({ site, onConfirm, onClose }: { site: { id: string; name: string }; onConfirm: () => Promise<void>; onClose: () => void }) {
   const { data, loading } = useFetch(() => adminApi.siteImpact(site.id), [site.id]);
   const [typed, setTyped] = useState('');
-  const history = data ? data.clicks + data.conversions + data.applications + data.payments > 0 : false;
+  const history = data ? data.clicks + data.conversions + data.applications > 0 : false;
   const rows: Array<[string, number]> = data
-    ? ([['Products pinned to videos', data.pins], ['Saved items', data.saved], ['Click history', data.clicks], ['Reported sales', data.conversions], ['Old cash payout records', data.payouts], ['Promotion applications', data.applications], ['Mobile-money payment records', data.payments]] as Array<[string, number]>).filter(([, n]) => n > 0)
+    ? ([['Products pinned to videos', data.pins], ['Saved items', data.saved], ['Click history', data.clicks], ['Reported sales', data.conversions], ['Promotion applications', data.applications]] as Array<[string, number]>).filter(([, n]) => n > 0)
     : [];
   const ready = !loading && !!data && (!history || typed.trim().toLowerCase() === site.name.trim().toLowerCase());
   return (

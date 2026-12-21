@@ -89,16 +89,3 @@ export function parseConversion(body: any): ConversionInput | { error: string } 
 /** Clicks older than this can no longer earn a commission. */
 export const ATTRIBUTION_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-export const PAYOUT_STATUSES = ['pending', 'approved', 'paid', 'reversed'] as const;
-export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
-
-/** Allowed status moves — keeps the ledger auditable (a paid entry can only be reversed, never silently reset). */
-const NEXT: Record<PayoutStatus, PayoutStatus[]> = {
-  pending: ['approved', 'reversed'],
-  approved: ['paid', 'reversed', 'pending'],
-  paid: ['reversed'],
-  reversed: [],
-};
-export function canTransition(from: string, to: string): boolean {
-  return (NEXT as Record<string, string[]>)[from]?.includes(to) ?? false;
-}

@@ -1,4 +1,4 @@
-// A small in-memory stand-in for the parts of Prisma the points / promotion / payment code uses.
+// A small in-memory stand-in for the parts of Prisma the points / promotion code uses.
 // It enforces unique constraints (P2002), applies column defaults, supports the where-operators the code relies on,
 // and makes $transaction behave like a real one: transactions run one at a time and a throw rolls every write back.
 // (Real Postgres gets the same guarantees from FOR UPDATE row locks and transactions — see lockCreator in lib/rewards/points.ts.)
@@ -9,19 +9,14 @@ const TABLES = {
   notification: {},
   appSetting: { unique: [['key']], noId: true },
   auditLog: {},
-  pointEntry: { unique: [['conversionId'], ['refEntryId', 'kind']], defaults: () => ({ status: 'posted', note: '', availableAt: null, conversionId: null, applicationId: null, refEntryId: null, adminEmail: null }) },
+  pointEntry: { unique: [['conversionId'], ['refEntryId', 'kind'], ['sessionId', 'dayKey']], defaults: () => ({ status: 'posted', note: '', availableAt: null, conversionId: null, applicationId: null, refEntryId: null, adminEmail: null, dayKey: null, streak: 0 }) },
   promotionPackage: { defaults: () => ({ description: '', active: true, sortOrder: 0, pointsCost: 0 }) },
   promotionApplication: {
     unique: [['ref']],
-    defaults: () => ({ status: 'pending_review', description: '', feeUgx: 0, pointsCost: 0, payBy: null, paidWith: null, paidAt: null, startsAt: null, endsAt: null, reviewNote: '', reviewedBy: null, reviewedAt: null, remindedAt: null, clicks: 0 }),
+    defaults: () => ({ status: 'pending_review', description: '', pointsCost: 0, payBy: null, paidWith: null, paidAt: null, startsAt: null, endsAt: null, reviewNote: '', reviewedBy: null, reviewedAt: null, remindedAt: null, clicks: 0 }),
     relations: { package: { table: 'promotionPackage', fk: 'packageId' }, site: { table: 'site', fk: 'siteId' } },
   },
   promotionEvent: { defaults: () => ({ detail: '', internal: false }) },
-  momoPayment: {
-    unique: [['ref']],
-    defaults: () => ({ currency: 'UGX', status: 'initiated', providerRef: null, failureCode: '', failureReason: '', manual: false, followUp: '', followUpResolvedAt: null, lastCheckedAt: null, settledAt: null }),
-  },
-  momoPaymentEvent: { defaults: () => ({ actor: 'system', detail: '' }) },
   video: {},
   videoProduct: {},
   click: { unique: [['token']] },
