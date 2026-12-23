@@ -29,7 +29,7 @@ behaviour (every test, typecheck and build gave the same result before and after
 | `features/search/` | `SearchResultsPanel`, `CropOverlay` |
 | `features/products/` | `ProductsPanel`, `ProductsEditor`, `ProductChips`, `SavedItemsPanel`, `productLogic` |
 | `features/account/` | `AccountPage`, `ProfilePage`, `ProfileSettings` (incl. "Reset recommendations"), `AuthGate`, `SignInDialog`, `NotificationsPanel`, `PartnersPage`, `profileStore`, `profileActivity` |
-| `components/` | shared chrome: `TopBar` (Latest / Trending / For You), `AppNav`, `Avatar`, `SiteBanners`, `AppDownloadPopup`, `VisitTracker`, `ErrorBoundary`, `ui`, `legal/` |
+| `components/` | shared chrome: `TopBar` (Latest / Trending / For You), `AppNav`, `Avatar`, `SiteBanners`, `AppDownloadPopup`, `VisitTracker`, `ErrorBoundary`, `ui`, `legal/` (built-in text; `LegalPage` swaps in the admin's edited version) |
 | `admin/` | admin dashboard |
 
 Routes (`main.tsx`): `/` feed, `/discover`, `/watch/:videoId`, `/v/:id` (permalink; in production the API serves it), `/tag/:tag`,

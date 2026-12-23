@@ -21,6 +21,7 @@ import PromotionsPage from './pages/PromotionsPage';
 import PointsPage from './pages/PointsPage';
 import ActivityPage from './pages/ActivityPage';
 import SettingsPage from './pages/SettingsPage';
+import LegalPagesPage from './pages/LegalPagesPage';
 import AppReleasesPage from './pages/AppReleasesPage';
 import TrafficPage from './pages/TrafficPage';
 import SystemPage from './pages/SystemPage';
@@ -64,6 +65,7 @@ export default function AdminApp() {
             <Route path="points" element={<RequirePermission permission="points.view"><PointsPage /></RequirePermission>} />
             <Route path="traffic" element={<RequirePermission permission="traffic.view"><TrafficPage /></RequirePermission>} />
             <Route path="app" element={<RequirePermission permission="app.view"><AppReleasesPage /></RequirePermission>} />
+            <Route path="legal" element={<RequirePermission permission="settings.view"><LegalPagesPage /></RequirePermission>} />
             <Route path="settings" element={<RequirePermission permission="settings.view"><SettingsPage /></RequirePermission>} />
             <Route path="system" element={<RequirePermission primaryOnly><SystemPage /></RequirePermission>} />
             <Route path="admins" element={<RequirePermission primaryOnly><AdminsPage /></RequirePermission>} />

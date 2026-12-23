@@ -1,8 +1,9 @@
-import LegalLayout from './LegalLayout';
+import LegalPage from './LegalPage';
 
-export default function DmcaPage() {
+/** The built-in text. Admin → Legal pages can replace it; this is also the starting point the editor offers. */
+export function DmcaBody() {
   return (
-    <LegalLayout title="Copyright & DMCA Policy" lastUpdated="[DATE]">
+    <>
       <p>
         Piitrade respects the intellectual property rights of others and expects users of Piitrade Videos to do the
         same. This policy explains how to report content you believe infringes your copyright, and how a user can
@@ -72,6 +73,14 @@ export default function DmcaPage() {
         <br />
         <a href="mailto:[DMCA CONTACT EMAIL]">[DMCA CONTACT EMAIL]</a>
       </p>
-    </LegalLayout>
+    </>
+  );
+}
+
+export default function DmcaPage() {
+  return (
+    <LegalPage slug="dmca" title="Copyright & DMCA Policy" lastUpdated="[DATE]">
+      <DmcaBody />
+    </LegalPage>
   );
 }

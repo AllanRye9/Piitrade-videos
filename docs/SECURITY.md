@@ -9,7 +9,7 @@ Last reviewed December 2026 by reading the code and running `npm audit`. It was 
 | `JWT_SECRET` (16+ random characters, `openssl rand -hex 32`) | Signs admin tokens. `change-me` and the docker-compose default are rejected. Without a real value admin logins stop working at every restart. |
 | `ADMIN_SETUP_CODE` | The first admin registration is open to anyone until it is used; the code stops a stranger claiming a fresh instance. |
 | `ALLOWED_ORIGIN` | While unset, any website may call the API from a browser. No cookies are used, so this is abuse surface rather than a login risk. |
-| `ATTRIBUTION_SALT`, `MOMO_CALLBACK_SECRET` | Fall back to `JWT_SECRET`; same strength rules. Changing the salt makes old click de-duplication hashes unmatchable. |
+| `ATTRIBUTION_SALT` | Falls back to `JWT_SECRET`; same strength rules. Changing the salt makes old click de-duplication hashes unmatchable. |
 | `TRUST_PROXY` | Number of proxies in front of the API (default 1). Rate limits and click de-duplication use the client IP it derives. |
 Admin → System shows whether the secrets are strong (`jwtSecret` is false for a missing, placeholder or short value).
 

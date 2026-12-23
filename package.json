@@ -7,7 +7,7 @@
     "migrate": "docker compose run --rm --build --entrypoint npm backend run prisma:migrate",
     "test": "npm run test:root && npm run test:backend && npm run test:web && npm run test:mobile && npm run test:worker",
     "test:root": "node --experimental-strip-types --test \"tests/*.test.mjs\"",
-    "test:backend": "npm --prefix backend test",
+    "test:backend": "npm --prefix backend run build && npm --prefix backend test",
     "test:web": "npm --prefix frontend test",
     "test:mobile": "npm --prefix mobile test",
     "test:worker": "npm --prefix worker test",

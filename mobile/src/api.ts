@@ -149,7 +149,14 @@ export const api = {
   // from the server can never crash the feed, Trending, New videos, search or a hashtag page.
   listVideos: (cursor?: string | null) => request<unknown>(withCursor('/api/videos', cursor)).then(videoPage),
   /** Personalised feed: ranked for this viewer from what they like, save, follow and watch. No paging. */
-  getForYouVideos: () => request<unknown>('/api/videos/for-you').then(videoList),
+  getForYouVideos: () =>
+    request<unknown>('/api/videos/for-you')
+      .then(videoList)
+      .catch((err) => {
+        // An older server has no For You route and answers 404: show Trending instead of an error.
+        if (err instanceof ApiError && err.status === 404) return request<unknown>('/api/videos/trending').then(videoList);
+        throw err;
+      }),
   /** Tells the For You feed to stop showing this video and to learn from it. */
   notInterested: (id: string) => request<{ dismissed: boolean }>(`/api/videos/${id}/not-interested`, { method: 'POST' }),
   /** Erases what the For You feed has learned about this viewer. */

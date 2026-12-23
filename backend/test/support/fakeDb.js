@@ -138,6 +138,12 @@ function createFakeDb() {
         if (i < 0) throw Object.assign(new Error('Record not found'), { code: 'P2025' });
         return rows().splice(i, 1)[0];
       },
+      deleteMany: async ({ where = {} } = {}) => {
+        const keep = rows().filter((x) => !matches(x, where));
+        const count = rows().length - keep.length;
+        rows().splice(0, rows().length, ...keep);
+        return { count };
+      },
       groupBy: async ({ by, where = {}, _sum, _count }) => {
         const groups = new Map();
         for (const r of rows().filter((x) => matches(x, where))) {

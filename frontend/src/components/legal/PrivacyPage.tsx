@@ -1,8 +1,9 @@
-import LegalLayout from './LegalLayout';
+import LegalPage from './LegalPage';
 
-export default function PrivacyPage() {
+/** The built-in text. Admin → Legal pages can replace it; this is also the starting point the editor offers. */
+export function PrivacyBody() {
   return (
-    <LegalLayout title="Privacy Policy" lastUpdated="[DATE]">
+    <>
       <p>
         This Privacy Policy explains what information Piitrade Videos ("the Service," "we," "us") collects, how we
         use it, and the choices you have. It's written to reflect what the Service actually does, not generic
@@ -125,6 +126,14 @@ export default function PrivacyPage() {
         Questions, or a request to access or delete your data, can be sent to{' '}
         <a href="mailto:[CONTACT EMAIL]">[CONTACT EMAIL]</a>.
       </p>
-    </LegalLayout>
+    </>
+  );
+}
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage slug="privacy" title="Privacy Policy" lastUpdated="[DATE]">
+      <PrivacyBody />
+    </LegalPage>
   );
 }

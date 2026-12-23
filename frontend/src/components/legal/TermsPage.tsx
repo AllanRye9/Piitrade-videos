@@ -1,8 +1,9 @@
-import LegalLayout from './LegalLayout';
+import LegalPage from './LegalPage';
 
-export default function TermsPage() {
+/** The built-in text. Admin → Legal pages can replace it; this is also the starting point the editor offers. */
+export function TermsBody() {
   return (
-    <LegalLayout title="Terms of Service" lastUpdated="[DATE]">
+    <>
       <p>
         These Terms of Service ("Terms") govern your use of Piitrade Videos (the "Service"), operated by{' '}
         <strong>[LEGAL ENTITY NAME]</strong> ("Piitrade," "we," "us"). By creating an account or otherwise using the
@@ -79,6 +80,14 @@ export default function TermsPage() {
       <p>
         Questions about these Terms can be sent to <a href="mailto:[CONTACT EMAIL]">[CONTACT EMAIL]</a>.
       </p>
-    </LegalLayout>
+    </>
+  );
+}
+
+export default function TermsPage() {
+  return (
+    <LegalPage slug="terms" title="Terms of Service" lastUpdated="[DATE]">
+      <TermsBody />
+    </LegalPage>
   );
 }

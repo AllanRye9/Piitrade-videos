@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, Coins, Megaphone, Handshake, Flag, Film, LayoutDashboard, LogOut, Server, Settings2, MapPin, Menu, Smartphone, Activity, MessageSquare, ScrollText, ShieldCheck, ShoppingBag, Store, UserCircle, Users, X } from 'lucide-react';
+import { BarChart3, FileText, Coins, Megaphone, Handshake, Flag, Film, LayoutDashboard, LogOut, Server, Settings2, MapPin, Menu, Smartphone, Activity, MessageSquare, ScrollText, ShieldCheck, ShoppingBag, Store, UserCircle, Users, X } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { ADMIN_BASE } from './paths';
 import { Badge, PageErrorBoundary, cx } from './ui';
@@ -42,6 +42,7 @@ const NAV: Array<{ heading?: string; items: NavItem[] }> = [
     items: [
       { to: 'traffic', label: 'Visitors', icon: Activity, permission: 'traffic.view' },
       { to: 'app', label: 'Mobile app', icon: Smartphone, permission: 'app.view' },
+      { to: 'legal', label: 'Legal pages', icon: FileText, permission: 'settings.view' },
       { to: 'settings', label: 'Settings', icon: Settings2, permission: 'settings.view' },
     ],
   },

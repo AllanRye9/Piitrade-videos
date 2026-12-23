@@ -1,7 +1,7 @@
 # Piitrade Videos
 
 Short-video platform for the Piitrade marketplace (Uganda first, multi-country): a swipe feed with shoppable product tags,
-creator uploads with on-device trimming and editing, visual search, attribution and points rewards, shop embeds, and an
+creator uploads (pick a file or record with the camera) with on-device trimming and editing, visual search, attribution and points rewards, shop embeds, and an
 admin dashboard. Web, Android app and API deploy separately.
 
 | Folder | What it is |
@@ -27,7 +27,7 @@ Copy `backend/.env.example` and `frontend/.env.production.example` and set real 
 ## Check it
 ```bash
 npm run check            # typecheck (backend, web, mobile) + every test suite
-npm run test:backend     # node --test, runs against the compiled output (build first: npm --prefix backend run build)
+npm run test:backend     # builds the backend, then runs node --test
 npm run test:web         # vitest + plain-Node logic tests
 npm --prefix frontend run lighthouse:ci   # Lighthouse on the live site (see "Performance")
 ```
@@ -54,7 +54,7 @@ priority, and the feed request starts from `index.html` before the app boots. Li
 | `docs/PERSONALIZATION.md` | For You: signals, ranking, privacy, deploy notes |
 | `docs/GUARDRAIL.md` | Do product tags hurt watch time? (hold-out experiment) |
 | `docs/VIDEO_PIPELINE.md` | Upload, transcode, frame standard, editing |
-| `docs/ATTRIBUTION.md`, `docs/POINTS_AND_PROMOTIONS.md` | Click tracking, conversions, points, MoMo payouts |
+| `docs/ATTRIBUTION.md`, `docs/POINTS_AND_PROMOTIONS.md` | Click tracking, conversions, points (the only reward and the only way to pay for a promotion) |
 | `docs/EMBEDS.md`, `docs/LISTING_SPEC.md`, `docs/PARTNERS.md` | Shop embeds, the listing API spec, partner onboarding |
 | `docs/ADMIN.md` | Admin dashboard |
 | `docs/SECURITY.md` | Hardening checklist for a public deployment, review findings, remaining risks |

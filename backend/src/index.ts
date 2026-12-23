@@ -28,6 +28,7 @@ import trackRouter from './routes/track';
 import { startTrackingJobs } from './lib/tracking';
 import pointsRouter from './routes/points';
 import promotionsRouter from './routes/promotions';
+import legalRouter from './routes/legal';
 import { startRewardJobs } from './lib/rewards/jobs';
 import { startStagingSweeper } from './lib/uploads/staging';
 import { startJobJanitor } from './lib/video/jobs';
@@ -87,6 +88,7 @@ app.use('/api/events', eventsRouter);
 app.use('/api/partners', partnersRouter);
 app.use('/api/points', pointsRouter);
 app.use('/api/promotions', promotionsRouter);
+app.use('/api/legal', legalRouter);
 app.use(goRouter); // /go/:videoId/:productId
 app.use(publicRouter); // /embed, /v, /embed.js, /api/oembed, /api/embed/by-product
 

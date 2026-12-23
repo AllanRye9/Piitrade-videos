@@ -142,6 +142,9 @@ export function setAdminToken(token: string | null) {
 /** An error from the backend, carrying its machine-readable `code` when it
  *  sent one (e.g. VIDEO_TOO_LONG, which opens the trim editor) and the
  *  real duration it measured. */
+export type LegalSlug = 'terms' | 'privacy' | 'dmca';
+export interface LegalPageContent { title: string; lastUpdated: string; body: string }
+
 export class ApiError extends Error {
   code?: string;
   duration?: number;
@@ -404,9 +407,20 @@ export const api = {
     return early ? early.then(videoPage).catch(normal) : normal();
   },
 
+  /** An admin's replacement for a legal page, or null when the built-in text applies. */
+  getLegalPage: (slug: LegalSlug) =>
+    request<{ custom?: boolean; title?: string; lastUpdated?: string; body?: string }>(`/api/legal/${slug}`).then((r): LegalPageContent | null =>
+      r && r.custom && typeof r.body === 'string' && r.body.trim() ? { title: String(r.title || ''), lastUpdated: String(r.lastUpdated || ''), body: r.body } : null),
+
   getTrendingVideos: () => request<unknown>('/api/videos/trending').then(videoList),
   /** Trending re-ranked for this viewer from their likes, saves, follows and watching. No cursor, like Trending. */
-  getForYouVideos: () => request<unknown>('/api/videos/for-you').then(videoList),
+  getForYouVideos: () =>
+    request<unknown>('/api/videos/for-you')
+      .then(videoList)
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 404) return request<unknown>('/api/videos/trending').then(videoList);
+        throw err;
+      }),
   /** "Not interested": this video is never offered again and the feed shows less like it. */
   notInterested: (videoId: string) => request<{ ok: boolean }>(`/api/videos/${encodeURIComponent(videoId)}/not-interested`, { method: 'POST' }),
   /** "Reset recommendations": forgets everything the For You feed learned about this session. */

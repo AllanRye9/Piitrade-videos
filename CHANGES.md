@@ -1,5 +1,24 @@
 # Change history (newest first)
 
+## Dec 2026 — "You may like" beside comments
+- **Web (desktop):** the panel that opens beside the feed when you tap the chat button now has two tabs, **Comments** and **You may like** (videos related by hashtag, same creator, then trending). Picking one scrolls the feed to it if it is already loaded, otherwise opens it at `/v/:id`. Same tabs as the video page.
+- **Mobile:** the comments sheet has the same two tabs; picking a suggestion closes the sheet and opens the suggestions in the full-screen viewer (`lib/related.ts`, same rule as web).
+- Tests: web 55, mobile 15 + 43.
+
+## Dec 2026 — Stale files removed, import script fixed
+- Removed 97 leftover files from before the refactors (old copies that had been unzipped over the new layout). The worst was `backend/src/routes/videos.ts`: it shadowed the `routes/videos/` folder, so the server ran the old monolith with **no `/api/videos/for-you`** (the 404 "Video not found" behind "Couldn’t load videos"). Also removed: `lib/momo/` and the old flat `lib/*.ts`, `frontend/src/{api,types,config,…}.ts`, old `components/*` copies, `features/feed/watch/*`, `mobile/src/lib/safeData.ts`.
+- `backend/scripts/migrate-imagekit-to-r2.ts` imported the `uuid` package, which is not a dependency; it now uses `crypto.randomUUID`.
+- Checked every package.json script that can run offline: typechecks, builds, all test suites (backend 301, web 53, mobile 15 + 40, worker 2, root 29), Android prebuild. The Lighthouse local run fails only on `robots.txt`, which production serves from the backend.
+
+## Dec 2026 — Editable legal pages
+- **Admin → Legal pages:** edit the Terms, Privacy Policy and Copyright pages (title, last-updated line, Markdown text) with preview, load/revert to the built-in text, and audit logging. Live as soon as saved; no migration (`AppSetting` rows `legal:*`).
+- Public pages (`/legal/terms|privacy|dmca`) show the edited text when there is one, else the built-in text. Markdown is rendered without raw HTML and with a link allow-list (`lib/legalMarkdown.tsx`).
+- API: public `GET /api/legal/:slug`; admin `GET /api/admin/legal`, `GET|PUT|DELETE /api/admin/legal/:slug` (`settings.view` / `settings.edit`).
+- Backend tests 301/301, frontend 53/53 (includes a round-trip check that every built-in page keeps all its words through the editor).
+
+## Dec 2026 — For You on an older backend
+- If the server has no For You route (a frontend deployed ahead of the backend answers 404 "Video not found"), web and mobile now show Trending instead of the "Couldn’t load videos" error. Redeploy the backend and run `prisma migrate deploy` to get the personalised feed.
+
 ## Dec 2026 — Daily check-in points
 - New way to earn: **daily check-in with streak bonus** (1 point a day, +5 on every 7th consecutive day, Kampala day). `lib/rewards/checkin.ts`, `GET|POST /api/points/check-in`, `checkIn` on `GET /api/points`, settings `checkIn`, admin controls on Points, mobile check-in card in the Points sheet.
 - Migration `20261221000000_daily_check_in` adds `PointEntry.dayKey` / `streak` and a unique index on `(sessionId, dayKey)`.

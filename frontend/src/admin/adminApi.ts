@@ -437,6 +437,9 @@ const del = <T = void,>(path: string, query?: Query) => req<T>('DELETE', path, u
 type List = { q?: string; page?: number; limit?: number };
 
 // ---------- API ----------
+export type LegalSlugName = 'terms' | 'privacy' | 'dmca';
+export interface LegalPageSummary { slug: LegalSlugName; custom: boolean; title: string | null; lastUpdated: string | null; updatedAt: string | null; updatedBy: string | null }
+
 // ---------- points and promotions ----------
 export type PromotionStatus = 'pending_review' | 'approved' | 'rejected' | 'active' | 'suspended' | 'completed' | 'cancelled' | 'lapsed';
 
@@ -536,6 +539,11 @@ export const adminApi = {
   adjustPoints: (body: { handle: string; points: number; note: string }) => post('/api/admin/points/adjust', body),
   releasePoints: (entryId: string) => post(`/api/admin/points/entries/${entryId}/release`),
   reversePoints: (entryId: string, note: string) => post(`/api/admin/points/entries/${entryId}/reverse`, { note }),
+  // ---- legal pages
+  listLegalPages: () => get<{ pages: LegalPageSummary[]; limits: { title: number; lastUpdated: number; body: number } }>('/api/admin/legal'),
+  getLegalPage: (slug: LegalSlugName) => get<{ slug: LegalSlugName; custom: boolean; title: string; lastUpdated: string; body: string }>(`/api/admin/legal/${slug}`),
+  saveLegalPage: (slug: LegalSlugName, page: { title: string; lastUpdated: string; body: string }) => put<{ slug: LegalSlugName; title: string; lastUpdated: string; body: string }>(`/api/admin/legal/${slug}`, page),
+  resetLegalPage: (slug: LegalSlugName) => del<{ slug: LegalSlugName; custom: boolean }>(`/api/admin/legal/${slug}`),
   getSettings: () => get<SettingsRecord>('/api/admin/settings'),
   saveSettings: (patch: Partial<{ [K in keyof SiteSettings]: Partial<SiteSettings[K]> }>) => put<SettingsRecord & { changed: string[] }>('/api/admin/settings', patch),
   systemInfo: () => get<SystemInfo>('/api/admin/system'),

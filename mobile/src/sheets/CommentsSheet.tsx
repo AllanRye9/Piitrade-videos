@@ -3,6 +3,8 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 import { api } from '../api';
 import type { Comment, Video } from '../types';
 import Sheet from '../components/Sheet';
+import VideoGrid from '../components/VideoGrid';
+import { loadRelated } from '../lib/related';
 import { Avatar, ErrorText, Icon } from '../components/ui';
 import { useApp, useProfile } from '../state/AppContext';
 import { colors, radius, space } from '../theme';
@@ -102,7 +104,11 @@ function Thread({ c, onReply, isVideoOwner, onDelete }: { c: Comment; onReply: (
 }
 
 export default function CommentsSheet({ video, onCountChange }: { video: Video; onCountChange?: (n: number) => void }) {
-  const { closeSheet, requireAuth, signedIn } = useApp();
+  const { closeSheet, requireAuth, signedIn, pushPage } = useApp();
+  const [tab, setTab] = useState<'comments' | 'related'>('comments');
+  const [related, setRelated] = useState<Video[] | null>(null);
+  const [relatedError, setRelatedError] = useState(false);
+  const [relatedTry, setRelatedTry] = useState(0);
   const profile = useProfile();
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -122,6 +128,23 @@ export default function CommentsSheet({ video, onCountChange }: { video: Video; 
   }, [video.id]);
 
   useEffect(load, [load]);
+
+  // "You may like" loads the first time its tab is opened (and again after a failure when the tab is reopened).
+  useEffect(() => {
+    if (tab !== 'related' || related) return;
+    let live = true;
+    setRelatedError(false);
+    loadRelated(video, api)
+      .then((v) => live && setRelated(v))
+      .catch(() => live && setRelatedError(true));
+    return () => { live = false; };
+  }, [tab, related, video, relatedTry]);
+
+  function openRelated(_v: Video, index: number) {
+    if (!related) return;
+    closeSheet();
+    pushPage({ name: 'viewer', videos: related, index, title: 'You may like' });
+  }
 
   async function removeComment(c: Comment) {
     try {
@@ -155,7 +178,26 @@ export default function CommentsSheet({ video, onCountChange }: { video: Video; 
   }
 
   return (
-    <Sheet title={`Comments${comments.length ? ` · ${comments.length}` : ''}`} onClose={closeSheet} maxHeight={0.85} fill>
+    <Sheet title={tab === 'comments' ? `Comments${comments.length ? ` · ${comments.length}` : ''}` : 'You may like'} onClose={closeSheet} maxHeight={0.85} fill>
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {([['comments', 'Comments'], ['related', 'You may like']] as const).map(([key, label]) => (
+          <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} style={[styles.tab, tab === key && styles.tabOn]}>
+            <Text style={[styles.tabText, tab === key && styles.tabTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {tab === 'related' ? (
+        related ? (
+          <VideoGrid videos={related} onPress={openRelated} empty={<Text style={styles.empty}>No suggestions yet. Check back soon.</Text>} />
+        ) : relatedError ? (
+          <Pressable onPress={() => setRelatedTry((n) => n + 1)} style={{ alignItems: 'center', marginTop: 40 }}>
+            <Text style={styles.empty}>Could not load suggestions. Tap to try again.</Text>
+          </Pressable>
+        ) : (
+          <ActivityIndicator color={colors.textMuted} style={{ marginTop: 40 }} />
+        )
+      ) : (
+      <>
       <FlatList
         style={{ flex: 1 }}
         data={comments}
@@ -190,11 +232,18 @@ export default function CommentsSheet({ video, onCountChange }: { video: Video; 
           {posting ? <ActivityIndicator color="#fff" size="small" /> : <Icon name="arrow-up" size={20} color="#fff" />}
         </Pressable>
       </View>
+      </>
+      )}
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row', marginHorizontal: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: space.md, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabOn: { borderBottomColor: colors.text },
+  tabText: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
+  tabTextOn: { color: colors.text },
   time: { color: colors.textMuted, fontWeight: '400' },
   actions: { flexDirection: 'row', gap: space.lg },
   deleteBtn: { color: colors.danger, fontSize: 12, fontWeight: '700', marginTop: 2 },

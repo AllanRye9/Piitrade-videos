@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import type { Video } from '../../lib/types';
 import VideoCard from './VideoCard';
@@ -21,6 +22,7 @@ interface Props {
 const NEAR_END_THRESHOLD = 3;
 
 export default function VideoFeed({ videos, onNearEnd, onNotInterested }: Props) {
+  const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [comments, setComments] = useState<{ video: Video; onCountChange: (count: number) => void } | null>(null);
@@ -94,6 +96,16 @@ export default function VideoFeed({ videos, onNearEnd, onNotInterested }: Props)
     [videos.length]
   );
 
+  // A suggestion that is already in this feed is scrolled to; any other opens on its own page.
+  const pickRelated = useCallback(
+    (picked: Video) => {
+      const i = videos.findIndex((v) => v.id === picked.id);
+      if (i >= 0) goTo(i);
+      else navigate(`/v/${picked.id}`);
+    },
+    [videos, goTo, navigate]
+  );
+
   // Arrow keys step through the feed on desktop; ignored while typing in a field or when a dialog is open.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -122,7 +134,7 @@ export default function VideoFeed({ videos, onNearEnd, onNotInterested }: Props)
           </div>
         ))}
       </div>
-      {comments && <DesktopCommentsPanel video={comments.video} onClose={closeDesktopComments} onCountChange={comments.onCountChange} />}
+      {comments && <DesktopCommentsPanel video={comments.video} onClose={closeDesktopComments} onCountChange={comments.onCountChange} onPickRelated={pickRelated} />}
       {!comments && (
         <div className="hidden lg:flex absolute right-5 top-1/2 -translate-y-1/2 flex-col gap-3">
           <button type="button" onClick={() => goTo(activeIndex - 1)} disabled={activeIndex <= 0} aria-label="Previous video" className={arrow}>

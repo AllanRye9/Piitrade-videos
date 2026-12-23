@@ -33,6 +33,14 @@ Served to both by `GET /api/config`; changes are live within ~15 s (server cache
 
 If settings can't be read the defaults apply (fail open) — a settings outage never takes the site down.
 
+## Legal pages (Admin → Legal pages)
+Edit the **Terms of Service** (`/legal/terms`), **Privacy Policy** (`/legal/privacy`) and **Copyright & DMCA Policy** (`/legal/dmca`) without a deploy. Needs `settings.view` to look and `settings.edit` to change.
+* Each page has a title, a "Last updated" line and the text, written in simple Markdown (`## Heading`, `- bullet`, `1. numbered`, `**bold**`, `*italic*`, `[link](https://…)`). A Preview tab shows how it will look. HTML is not used, and only http(s), mailto, tel and site-path links work.
+* The first time you open a page the editor is filled with the built-in wording, so you edit what is live now. Nothing changes until **Save and publish**; it is then live at once.
+* **Revert to built-in text** deletes your version. **Load built-in text** refills the editor with the original wording.
+* Replace the `[PLACEHOLDERS]` in the built-in text (legal entity, contact email, jurisdiction, DMCA agent) before relying on these pages.
+* Saves and reverts are written to the activity log. Stored as one `AppSetting` row per page (`legal:terms`, `legal:privacy`, `legal:dmca`), so no migration is needed. Public read: `GET /api/legal/:slug`.
+
 ## System (primary only)
 Database reachability and latency, migrations applied vs shipped (a deploy that forgot `prisma migrate deploy` shows up
 here and on the dashboard), uptime, memory, and a configuration checklist (booleans only, never secret values). *Clear caches*
